@@ -5,6 +5,6 @@ export function gameTile(g, d, esc, cls = '') {
   d = d || {};
   const st = d.stars ? d.stars.reduce((a, x) => a + x, 0) : null, n = Object.keys(d.got || {}).length;
   const best = d.best != null ? (typeof d.best === 'number' ? `best ${d.best.toLocaleString('en-US')}` : `best ${esc(d.best)}`) : '';
-  const say = st ? `<i class="gt-st" aria-label="${st} of 9 stars">${STAR}<b>${st}</b>/9</i>` : best ? `<i>${best}</i>` : d.plays || d.save ? '' : '<i>New</i>';
+  const say = st ? `<i class="gt-st" aria-label="${st} of 9 stars">${STAR}<b>${st}</b>/9</i>` : best ? `<i>${best}</i>` : `<i>${g.tag}</i>`;
   return `<button class="gt${cls ? ' ' + cls : ''}" data-g="${g.id}" data-act="openGame" data-arg="${g.id}"><span class="gt-t"><b>${esc(g.name)}</b><span class="gt-m">${say}${n ? `<i>${n} on your map</i>` : ''}</span></span><img src="${g.hero}.webp" alt="" width="384" height="384" loading="lazy" decoding="async"></button>`;
 }

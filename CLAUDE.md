@@ -144,10 +144,19 @@ Bizzing Bee's "Bee Simple", after Bizzing Path, brought here as a **second SHELL
 `styles/simple.css`). **The default on every device**; the original (the family bar and six tabs, everything in the
 section below) is one switch away — Grown-ups → "Original layout", kept on the device (`bzg_device.layout`).
 - **Five tabs**: Today · Learn · Review · Explore · Me (`#/home`, `#/learn`, `#/review`, `#/explore`, `#/me`) — a rail
-  from 900px, a bar below. Today: the ONE next step (next.js, a painted block and the one filled button), the daily
-  goal, the 5-minute trip, misses when due, the expedition, three numbers. Learn: the level, the worlds, the expeditions.
-  Review: the mistakes deck, the Coach, what catches you. Explore: search, My Feed, every game and every Library tool.
-  Me: the avatar card, Collection, Medals, Shop, My progress (`#/mypage`), Settings, Grown-ups, Help, Privacy.
+  from 900px, a bar below — **after Bee as it is NOW** (the owner, 24 Dec 2026: "No rings in Bizzing Bee. Cards are there. The
+  today page is dynamic"). Read Bee's own `origin/claude/amazing-knuth-4aemgz` before changing them, never an old checkout.
+  - **No rings anywhere in this layout**; the original layout keeps its three.
+  - **Today changes as it is done**: the swipe-card pile, Today's ten, the next stop; the one filled button walks down them
+    (on day one the first stop leads). Then an open expedition, the week as seven bars (right answers a day; nothing counts days
+    in a row), three numbers. **Today's ten** (`on('ten')`, `k.ten`): due misses, passed stops, two on the map, the next stop; kept as it goes.
+  - **Swipe cards** (`src/swipe.js`, `#/swipe`, loaded on demand): twelve a round, four rounds a day, dealt from **My Feed's own
+    cards** — nothing is written for them. Read, ask, ask; no two about one country or stop; the first is the place of the hour. ← → ↑ ↓,
+    1–4, drag or tap. A right answer pays once a card for ever and moves **no star, no rank**; a miss returns after three days; a question's
+    map lights its country only once answered; a card never scrolls or cuts (`fit`). A medal waits for the round's end. `test/swipe.mjs`.
+  - **Learn** is the level's road over its painting, the child's face on the next stop; then every level, worlds, expeditions.
+    **Review** has two pills, Revise and Coach (`#/coach` lands there). **Explore**: lists, games and tools as picture tiles.
+    **Me**: the face, three numbers (coins open the wallet), the six worlds to wear at a tap, My things, Settings.
   In the original layout `learn` / `review` / `explore` land on the Atlas, My mistakes and the Library.
 - **Any other screen fills the window with ONE close button** (`simpleBack` → the tab it left, `R.ui.sTab`) and no
   tabs — Bizzing Path's lesson frame. Every tile is the app's own opener, so locks, gates and the PIN stand.

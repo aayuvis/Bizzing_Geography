@@ -761,15 +761,15 @@ export function dailyGoal(k) {
       ${ringLine('Right answers', CZ.RING_COL[2][0], m.right, m.t.right)}
       <span class="h-prog">${ico('star')} <b>${starsTotal(k)}</b> stars · <b>${COUNTRIES_Q.filter((c) => capKnown(k.lib.capitals || {}, c.cc)).length}</b> capitals known</span></span></button>`;
 }
-export function viewCoach() {
+export function viewCoach(simple = false) {
   const k = kid(R.h), m = CZ.today(k), g = CZ.traps(k), read = CZ.readLine(k);
   const sel = g.find((x) => x.k === R.ui.coachTrap) || g[0] || null, top = g[0], maxN = top ? top.n : 1;
   const tgtRow = (f, lab, unit) => `<div class="cz-tgt"><span>${lab}</span><span class="cz-tgt-b" role="group" aria-label="${lab} a day">${CZ.TGT_CHOICES[f].map((v) => `<button class="${m.t[f] === v ? 'on' : ''}" data-act="tgt" data-arg="${f}|${v}" aria-pressed="${m.t[f] === v}">${v}${unit}</button>`).join('')}</span></div>`;
   const hero = `<div class="cz-hero" style="--tc:${top ? CZ.TRAPS[top.k].col : 'var(--action)'}">
       <div class="cz-read">${shelly(read.pose, 84)}<div><p class="cz-kick">Shelly’s read on ${esc(k.name)}</p><p class="cz-say">${read.line}</p></div></div>
-      <div class="cz-today">${CZ.ringsSVG(72, [m.pApp, m.pPrac, m.pRight])}<div>
+      ${simple ? `<div class="cz-meters">${CZ.metersHTML(m)}</div></div>` : `<div class="cz-today">${CZ.ringsSVG(72, [m.pApp, m.pPrac, m.pRight])}<div>
         <p class="cz-kick">Today${CZ.allClosed(m) ? ' ✓' : ''}</p>
-        ${ringLine('App', CZ.RING_COL[0][0], CZ.fmtMins(m.app), m.t.app + 'm')}${ringLine('Practice', CZ.RING_COL[1][0], CZ.fmtMins(m.prac), m.t.prac + 'm')}${ringLine('Right', CZ.RING_COL[2][0], m.right, m.t.right)}</div></div></div>`;
+        ${ringLine('App', CZ.RING_COL[0][0], CZ.fmtMins(m.app), m.t.app + 'm')}${ringLine('Practice', CZ.RING_COL[1][0], CZ.fmtMins(m.prac), m.t.prac + 'm')}${ringLine('Right', CZ.RING_COL[2][0], m.right, m.t.right)}</div></div></div>`}`;
   const radar = g.length ? `<div class="cz-radar">${g.slice(0, 6).map((t) => { const T = CZ.TRAPS[t.k], on = sel && sel.k === t.k;
       return `<button class="cz-trap${on ? ' on' : ''}" style="--tc:${T.col}" data-act="coachTrap" data-arg="${t.k}" aria-pressed="${on}"><span class="cz-trap-t">${esc(T.label)}<span class="cz-bar"><i style="width:${Math.max(14, Math.round((100 * t.n) / maxN))}%"></i></span></span><b>${t.n}</b></button>`; }).join('')}</div>`
     : '';
@@ -799,11 +799,11 @@ export function viewCoach() {
   const stats = `<div class="cz-stats">${stat(starsTotal(k), 'stars', 'var(--good, #2FA35C)')}${stat(COUNTRIES_Q.filter((c) => capKnown(k.lib.capitals || {}, c.cc)).length, 'capitals known', '#B14FC4')}${stat(missCount(k), 'to revise', 'var(--bad, #C4453C)')}${stat(q30 >= 20 ? Math.round((100 * ok30) / q30) + '%' : '—', 'right, last 30 days', 'var(--action)')}</div>`;
   const panel = (t, body, c = '') => `<section class="card cz-p ${c}">${t ? `<h2 class="cz-ph">${t}</h2>` : ''}${body}</section>`;
   return `<section class="coach">
-    ${pageHead('Coach', esc(k.name))}
+    ${simple ? '' : pageHead('Coach', esc(k.name))}
     ${hero}
     <div class="cz-grid">
-      <div class="cz-col">${panel('What catches you', radar)}${panel('Your numbers', stats)}${panel('Your daily goal', `${tgtRow('app', 'App time', 'm')}${tgtRow('prac', 'Practice time', 'm')}${tgtRow('right', 'Right answers', '')}<p class="muted small">Practice time counts only while you answer questions.</p>`)}</div>
-      ${panel('', detail, 'cz-detail')}
+      <div class="cz-col">${simple && !radar ? '' : panel('What catches you', radar)}${panel('Your numbers', stats)}${panel('Your daily goal', `${tgtRow('app', 'App time', 'm')}${tgtRow('prac', 'Practice time', 'm')}${tgtRow('right', 'Right answers', '')}<p class="muted small">Practice time counts only while you answer questions.</p>`)}</div>
+      ${simple && !sel ? '' : panel('', detail, 'cz-detail')}
     </div>
     <div class="cz-grid3">${panel('Your level, and the road ahead', ladder)}${panel('Shelly’s habit of the day', tipCard)}</div>
   </section>`;

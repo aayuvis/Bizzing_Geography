@@ -129,7 +129,7 @@ function focusTool(id, item) {
   if (!FOCUS[id]) return;
   loadTool(id).then((t) => { if (!t) return; FOCUS[id](t, libCtx(id), item); if (R.ui.nav === 'lib' && R.ui.arg === id) render(); });
 }
-const ROUTES = new Set(['home', 'atlas', 'world', 'stop', 'road', 'exp', 'expd', 'proj', 'library', 'play', 'lib', 'game', 'me', 'settings', 'shop', 'collection', 'medals', 'help', 'search', 'mistakes', 'coach', 'feed', 'run', 'welcome', 'grownups', 'privacy', 'story', 'learn', 'review', 'explore', 'mypage']);
+const ROUTES = new Set(['home', 'atlas', 'world', 'stop', 'road', 'exp', 'expd', 'proj', 'library', 'play', 'lib', 'game', 'me', 'settings', 'shop', 'collection', 'medals', 'help', 'search', 'mistakes', 'coach', 'feed', 'run', 'welcome', 'grownups', 'privacy', 'story', 'learn', 'review', 'explore', 'mypage', 'swipe']);
 function go(nav, arg = null, fromHash = false) {
   let focus = null;
   if ((nav === 'lib' || nav === 'expd') && arg && arg.includes('/')) { const i = arg.indexOf('/'); focus = arg.slice(i + 1); arg = arg.slice(0, i); }
@@ -148,6 +148,10 @@ function go(nav, arg = null, fromHash = false) {
   if (nav === 'story' && !storyById(arg)) { nav = 'atlas'; arg = null; }
   /* the five-tab layout's own tabs land on their nearest screen in the original layout */
   if (!S.simpleOn() && ({ learn: 1, review: 1, explore: 1 })[nav]) { nav = { learn: 'atlas', review: 'mistakes', explore: 'library' }[nav]; arg = null; }
+  /* the Coach is a pill on Review there; the swipe cards belong to that layout (and to a child whose feed is on) */
+  if (S.simpleOn() && nav === 'coach' && kid(R.h)) { nav = 'review'; R.ui.sRev = 'coach'; }
+  if (nav === 'swipe' && (!S.simpleOn() || !feedOn(R.h) || !kid(R.h))) nav = 'home';
+  if (nav === 'learn' && R.ui.nav !== 'learn') R.ui.sLv = 0;
   if (S.TAB_IDS.has(nav)) R.ui.sTab = nav;
   if (nav === 'story' && (R.ui.nav !== 'story' || R.ui.arg !== arg)) R.ui.storyPage = 0;
   const corrected = fromHash && nav !== asked;
@@ -202,6 +206,7 @@ function screen() {
     case 'mistakes': return V.viewMistakes();
     case 'coach': return V.viewCoach();
     case 'feed': return viewFeed(k);
+    case 'swipe': return viewSwipe(k);
     default: return S.simpleOn() ? S.tabView('home') : V.viewHome();
   }
 }
@@ -218,7 +223,7 @@ const FEED_G = {}, feedGroup = (g) => FEED_G[g] || (FEED_G[g] = import(`./data/f
 function feedItems() {
   if (FEED || feedLoading) return FEED;
   feedLoading = true;
-  import('./data/feed/index.js').then((m) => { FEED = m.INDEX; if (R.ui.nav === 'feed') render(); });
+  import('./data/feed/index.js').then((m) => { FEED = m.INDEX; if (R.ui.nav === 'feed' || R.ui.nav === 'swipe') render(); });
   return null;
 }
 function viewFeed(k) {
@@ -232,6 +237,48 @@ function viewFeed(k) {
   if (list.some((x) => !FEED_BY[x.id])) { Promise.all(need.map(feedGroup)).then(() => { if (R.ui.nav === 'feed') render(); }); return wait; }
   const play = R.ui.feedPlay || (R.ui.feedPlay = {});
   return `<section class="feed-page">${head}<div class="bzf-list" data-feed="1">${list.map((x) => feedCard(FEED_BY[x.id], x, play[x.id] || {})).join('')}${feedEnd({ href: '#/continue', label: 'Continue your journey' }).replace(/<p class="bzf-body">[\s\S]*?<\/p>/, '')}</div></section>`;
+}
+/* Swipe cards (swipe.js, Bee's): the same index and the same groups as the feed, dealt twelve at a time */
+let SW = null, swAsked = false, swFly = 0;
+function viewSwipe(k) {
+  if (!SW && !swAsked) { swAsked = true; import('./swipe.js').then((m) => { SW = m; if (R.ui.nav === 'swipe') render(); }, () => { swAsked = false; }); }
+  const items = feedItems(), wait = '<section class="sw"><p class="sw-wait" role="status">Dealing your cards…</p></section>';
+  R.ui.swBar = '';
+  if (!SW || !items) return wait;
+  const S0 = SW.rec(k); if (!S0.cards.length && S0.r < SW.ROUNDS) { SW.deal(R.h, k, items); save(); }
+  if (S0.cards.some((x) => !items.some((i) => i.id === x.id))) { S0.cards = []; SW.deal(R.h, k, items); save(); }   // a card a new build no longer has
+  R.ui.swBar = SW.bar(k);
+  if (S0.cards.some((x) => !FEED_BY[x.id])) { Promise.all([...new Set(S0.cards.map((x) => x.g))].map(feedGroup)).then(() => { if (R.ui.nav === 'swipe') render(); }); return wait; }
+  setTimeout(() => { SW.fit(); const b = document.querySelector('.sw-next'); if (b && R.ui.nav === 'swipe' && !b.closest('.sw-top:not(.yes):not(.oops):has(.sw-o)')) b.focus({ preventScroll: true }); }, 0);
+  return SW.view(k, FEED_BY);
+}
+addEventListener('resize', () => { if (SW && R.ui.nav === 'swipe') SW.fit(); });
+on('openSwipe', () => go('swipe'));
+on('swMore', () => { const k = kid(R.h); if (k && k.swipe && k.swipe.r < 4) { k.swipe.cards = []; k.swipe.at = 0; } go('swipe'); });
+on('swPick', (i) => {
+  const k = kid(R.h), a = SW && !swFly && SW.answer(k, FEED_BY, +i); if (!a) return;
+  tick(k, a.right, 0); if (a.pay) earn('right'); a.right ? sfx.good() : sfx.bad(); save(); render();
+});
+function swTurn(d, way) {
+  const k = kid(R.h), el = document.querySelector('.sw-top:not(.sw-fin)'); if (!SW || !el || swFly) return;
+  if (d < 0 && !SW.rec(k).at) { el.style.transform = ''; return; }
+  const then = () => { swFly = 0; if (R.ui.nav !== 'swipe') return; const end = SW.turn(k, d); if (end) { session(k); const q = SW.rec(k).cards.filter((x) => x.a != null); if (q.filter((x) => x.r).length * 2 >= q.length) { sfx.level(); confetti(40); } } save(); hush(); render(); const t = document.querySelector('.sw-top'); if (t) t.classList.add(d < 0 ? 'sw-back' : 'sw-in'); };
+  if (Store.loadDevice('motion', false) || matchMedia('(prefers-reduced-motion:reduce)').matches) return then();
+  el.classList.add('sw-out-' + (way || (d < 0 ? 'r' : 'l'))); swFly = setTimeout(then, 180);
+}
+on('swNext', () => swTurn(1));
+on('swBack', () => swTurn(-1));
+{ /* the card goes with the finger: left or up is the next one, right or down the one before */
+  let D = null, ate = 0;
+  root.addEventListener('pointerdown', (e) => { const el = e.target.closest && e.target.closest('.sw-top:not(.sw-fin)'); D = el && !swFly && e.button === 0 ? { el, x: e.clientX, y: e.clientY, id: e.pointerId, t: Date.now(), on: false } : null; });
+  addEventListener('pointermove', (e) => { if (!D || e.pointerId !== D.id) return; const dx = e.clientX - D.x, dy = e.clientY - D.y; if (!D.on && Math.hypot(dx, dy) < 9) return; D.on = true; D.el.style.transform = `translate(${dx}px,${dy * 0.6}px) rotate(${(dx / 26).toFixed(2)}deg)`; });
+  const rest = (el) => { el.classList.add('sw-rest'); el.style.transform = ''; setTimeout(() => el.classList.remove('sw-rest'), 220); };
+  addEventListener('pointerup', (e) => { const d = D; D = null; if (!d || !d.on || e.pointerId !== d.id) return; ate = Date.now();
+    const dx = e.clientX - d.x, dy = e.clientY - d.y, far = Date.now() - d.t < 300 ? 45 : 85, side = Math.abs(dx) > Math.abs(dy), v = side ? dx : dy;
+    if (Math.abs(v) < far || (v > 0 && !SW.rec(kid(R.h)).at)) return rest(d.el);
+    swTurn(v < 0 ? 1 : -1, side ? (v < 0 ? 'l' : 'r') : (v < 0 ? 'u' : 'd')); });
+  addEventListener('pointercancel', () => { if (D && D.on) rest(D.el); D = null; });
+  root.addEventListener('click', (e) => { if (Date.now() - ate < 250 && e.target.closest('.sw-top')) { e.stopPropagation(); e.preventDefault(); } }, true);   // a drag that ends on an answer is not an answer
 }
 const btn0 = (label, nav) => `<button class="btn" data-act="nav" data-arg="${nav}">${label}</button>`;
 /* a card's question: options in the engine's order; a right answer pays one coin, once; a wrong one
@@ -376,11 +423,12 @@ function answer(given) {
     /* the mistakes deck (F3): a miss is kept, with its picture, and comes back after a gap */
     /* a capital is one record, wherever it is asked */
     if (q.cap) capRecord(k, q.cap, right);
-    if (run.kind === 'mist' && q.missKey) { const r2 = right ? missRight(k, q.missKey) : missWrong(k, q.missKey); run.fb.deck = r2; }
+    if (q.missKey) { const r2 = right ? missRight(k, q.missKey) : missWrong(k, q.missKey); run.fb.deck = r2; }
     else if (!right) missAdd(k, q, q.from || (run.kind === 'drill' && byId[run.stop] ? byId[run.stop].title : run.title));
     /* the first right answer this explorer ever gives is a moment (A8) — not the sign-up */
     if (right && !k.firstRight) { k.firstRight = Date.now(); R.ui.firstPop = q.kind === 'map' ? `You found ${q.targetName || 'it'} on the map. Every place you find stays found.` : `“${q.ans}” — right first time. That is how explorers start.`; confetti(60); setTimeout(() => sfx.level(), 350); }
   }
+  if (run.kind === 'ten' && k && k.ten) { k.ten.res.push(right ? 1 : 0); if (k.ten.res.length >= run.items.length) k.ten.done = true; }   // kept as it goes, so half a set waits
   if (run.kind === 'lib' && toolById[run.lib] && toolById[run.lib].answered) toolById[run.lib].answered(q, right, libCtx(run.lib));
   save();
   right ? sfx.good() : sfx.bad();
@@ -424,8 +472,8 @@ function finish(run) {
     earn('stop'); if (run.summary.big) { bonus(k, 'part'); earn('mastered'); }
     k.last = { k: 'exp', title: (expeditionById[run.exp] || {}).name || run.title, at: Date.now() };
     if (run.summary.big) { sfx.level(); confetti(40); }
-  } else if (run.kind === 'trip') {
-    earn('stop');
+  } else if (run.kind === 'trip' || run.kind === 'ten') {
+    earn('stop'); if (run.kind === 'ten' && k.ten) { k.ten.done = true; k.ten.items = []; }
     k.trips = k.trips || {}; k.trips[dayKey()] = { n, right };
     const ks = Object.keys(k.trips).sort(); while (ks.length > 30) delete k.trips[ks.shift()];
     run.summary = { lines: [`You practised ${[...new Set(run.items.map((q) => q.from).filter(Boolean))].join(', ')}.`] };
@@ -535,6 +583,30 @@ on('trip', () => {
   for (let t = 0; items.length < 5 && t < 20; t++) items.push(...tag(drill(byId[nx], lvFor(k, nx), 1, rnd, S), nx));
   startRun('trip', '5-minute trip', items.slice(0, 5), { sub: 'Review · one new · one map' });
 });
+/* TODAY'S TEN (Bee's; the five-tab Today): one set a day, the same ten until it is done — up to three misses that are due, one from each of
+   four stops already passed, two on the map, the rest from the next stop. Left half way, it opens where it was left (k.ten). */
+on('ten', () => {
+  const k = kid(R.h), d = dayKey(); if (!k) return;
+  if (!k.ten || k.ten.d !== d) {
+    const S1 = newSeen(), items = [], rd = road(k), nx = rd.next ? rd.next.stop : rd.steps[0].stop, old = shuffle(Object.keys(k.stops).filter((id) => byId[id] && k.stops[id].stars >= 2), rnd);
+    const put = (qs, id) => { for (const q of qs) if (items.length < 10) items.push({ ...q, from: byId[id].title }); };
+    for (const m of missDue(k).slice(0, 3)) if (S1.fits(m.q)) { remember(S1, m.q); items.push({ ...m.q, missKey: m.key, from: m.from }); }
+    for (const id of old.slice(0, 4)) put(drill(byId[id], lvFor(k, id), 1, rnd, S1), id);
+    let maps = 0; for (const id of shuffle([...old, nx], rnd)) { if (maps >= 2) break; const q = drill(byId[id], lvFor(k, id), 8).find((x) => x.kind === 'map' && S1.fits(x)); if (q) { remember(S1, q); put([q], id); maps++; } }
+    for (let t = 0; items.length < 10 && t < 40; t++) put(drill(byId[nx], lvFor(k, nx), 1, rnd, S1), nx);
+    k.ten = { d, items: shuffle(vary(items, rnd, 0.3, k.band === '6-7' ? ['map'] : ['map', 'type']).map((q, i) => (items[i].missKey ? { ...q, missKey: items[i].missKey } : q)), rnd), res: [], done: false };
+  }
+  if (k.ten.done) { toast('Today’s ten are done.'); return; }
+  save(); startRun('ten', 'Today’s ten', k.ten.items, { i: k.ten.res.length, results: k.ten.res.map((r) => ({ right: !!r })) });
+});
+on('quickCheck', () => {
+  const k = kid(R.h), old = shuffle(Object.keys(k.stops).filter((id) => byId[id] && k.stops[id].stars >= 2), rnd), S1 = newSeen(), items = [];
+  for (let t = 0; old.length && items.length < 10 && t < 40; t++) { const id = old[t % old.length]; items.push(...drill(byId[id], lvFor(k, id), 1, rnd, S1).map((q) => ({ ...q, from: byId[id].title }))); }
+  startRun('trip', 'Quick check', items);
+});
+on('sRev', (v) => { R.ui.sRev = v; render(); });
+on('sLevel', (n) => { R.ui.sLv = +n; render(); scrollTo(0, 0); });
+on('sWorld', (id) => { const k = kid(R.h); if (worldOpen(worldNo(id), C.ctxOf(k))) fire('theme', id); else go('shop'); });
 /* the shop: printed prices, from the family wallet; a look, never content */
 on('buy', (id) => {
   const k = kid(R.h), it = SHOP.find((x) => x.id === id), sh = shopOf(k); if (!it || sh.owned.includes(id)) return;
@@ -672,7 +744,7 @@ bindMaps(root, mapTap);
   root.addEventListener('pointerup', (e) => {
     if (!sw || e.pointerId !== sw.id) return;
     const dx = e.clientX - sw.x, dy = e.clientY - sw.y, k = sw.k; sw = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) fire('lib', `${k}|step|${dx < 0 ? 1 : -1}`);
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (k === 'tabs') { const T = S.TABS.map((t) => t[0]), n = T[T.indexOf(R.ui.nav) + (dx < 0 ? 1 : -1)]; if (n) go(n); } else fire('lib', `${k}|step|${dx < 0 ? 1 : -1}`); }
   });
   root.addEventListener('pointercancel', () => { sw = null; });
 }
@@ -853,6 +925,13 @@ root.addEventListener('change', (e) => { if (e.target.dataset.act === 'tester') 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (document.querySelector('.mp-veil') && (R.ui.medalPop || []).length && (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ')) { e.preventDefault(); fire('medalOk'); return; }
+  if (R.ui.nav === 'swipe' && SW && !document.querySelector('.mp-veil') && !R.ui.sheet && !R.ui.menu) {
+    const o = document.querySelectorAll('.sw-o:not([disabled])'), n = +e.key;
+    if (n >= 1 && n <= o.length) { e.preventDefault(); fire('swPick', n - 1); return; }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); fire('swNext'); return; }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); fire('swBack'); return; }
+    if (e.key === 'Escape') { e.preventDefault(); fire('simpleBack'); return; }
+  }
   if (R.ui.deck && !(R.ui.medalPop || []).length) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); fire('deckGo', e.key === 'ArrowLeft' ? '-1' : '1'); return; } if (e.key === 'Escape') { e.preventDefault(); fire('deckClose'); return; } }
   if ((R.ui.drawer || R.ui.sheet) && e.key === 'Escape') { e.preventDefault(); if (R.ui.drawer) fire('drawer'); else fire('wallet'); return; }
   if ((R.ui.drawer || R.ui.sheet) && e.key === 'Tab') {   // focus stays inside the open drawer or sheet
@@ -952,7 +1031,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 /* the family's activity feed: active minutes for the Hive, per child, never sent anywhere */
 const act = trackActivity(APP, () => (kid(R.h) || {}).name);
-window.__bzg = { landRound: () => V.landRound(), placeRound: (b) => V.placeRound(b), hourRight: () => V.hourQuestion(V.todaysCard()).c.cc, R, go, fire, music: M.musicState, next: nextStep, project, byCc, SHELF,
+window.__bzg = { swRight: () => { const S1 = kid(R.h).swipe; return SW.options(FEED_BY[S1.cards[S1.at].id]).findIndex((o) => o.ok); }, landRound: () => V.landRound(), placeRound: (b) => V.placeRound(b), hourRight: () => V.hourQuestion(V.todaysCard()).c.cc, R, go, fire, music: M.musicState, next: nextStep, project, byCc, SHELF,
   NB: (cc) => toolById.chain.NB[cc], get TW() { return toolById.tradewinds; } };   // for test/ui.mjs, which drives the built app
 /* the tools kept out of the first download arrive once the app is idle, so they work offline too */
 setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 1)))(() => { loadTool('geoguess'); loadTool('time'); regionsReady(); placesReady(); }), 4000);

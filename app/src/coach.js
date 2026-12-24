@@ -54,6 +54,9 @@ export function ringsSVG(size, vals) {
   });
   return out + '</svg>';
 }
+/* the same three measures as bars: the five-tab layout has no rings (the owner, 24 Dec 2026) */
+export const metersHTML = (m) => [['Practice', fmtMins(m.prac), m.t.prac + 'm', m.pPrac], ['Right answers', m.right, m.t.right, m.pRight], ['In the app', fmtMins(m.app), m.t.app + 'm', m.pApp]]
+  .map(([l, v, t, p]) => `<div class="cz-meter"><span>${l}</span><b>${v}<i> of ${t}</i></b><span class="cz-mbar"><i style="width:${Math.round(100 * Math.min(1, p || 0))}%"></i></span></div>`).join('');
 export const allClosed = (m) => m.pApp >= 1 && m.pPrac >= 1 && m.pRight >= 1;
 
 /* ------------------------------------------------------------------ the traps */
