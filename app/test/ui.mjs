@@ -753,7 +753,7 @@ async function run(vp, tag) {
   await page.evaluate(() => { window.__bzg.R.run = null; window.__bzg.go('home'); });
   // above the fold: on every key screen the core content starts in the top half of the first screen
   for (const [nav, arg, sel, what] of [['home', null, '[data-bz=next]', 'the Continue card'], ['atlas', null, '.map-board', 'the island map'], ['road', null, '.jsteps', 'the road'],
-    ['exp', null, '.crs-card', 'the first expedition'], ['expd', 'capitals', '.crs-board', 'the expedition board'], ['library', null, '.lib-tile', 'the first tool'], ['lib', 'capitals', '.gmap', 'the map'], ['lib', 'time', '.t-stage', 'the painting'], ['lib', 'geoguess', '.t-geo-intro .btn, .wo', 'Play or the game'], ['lib', 'dictionary', '#t-dictionary-q', 'the search box']]) {
+    ['exp', null, '.crs-card', 'the first expedition'], ['expd', 'capitals', '.crs-board', 'the expedition board'], ['library', null, '.lib-tile', 'the first tool'], ['lib', 'capitals', '.gmap', 'the map'], ['lib', 'time', '.t-stage', 'the painting'], ['lib', 'geoguess', '.gx-title .gx-lv, .wo', 'Play or the game'], ['lib', 'dictionary', '#t-dictionary-q', 'the search box']]) {
     await page.evaluate(([n, a]) => { window.__bzg.go(n, a); scrollTo(0, 0); }, [nav, arg]); await page.waitForTimeout(120);
     const top = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().top : 1e9; }, sel);
     const h = await page.evaluate(() => innerHeight);
@@ -782,54 +782,63 @@ async function run(vp, tag) {
 
   // Neighbour Chain: tap a real neighbour, a wrong country holds, Undo, finish by keyboard (the hint list)
   await page.evaluate(() => window.__bzg.go('play')); await page.waitForSelector('.play-card');
-  await page.click('.play-card[data-arg=chain]'); await page.waitForSelector('[data-arg="chain|start"]'); await shot('31-chain-title');
-  await page.click('[data-arg="chain|start"]'); await page.waitForSelector('.gm-chain');
+  await page.click('.play-card[data-arg=chain]'); await page.waitForSelector('[data-arg="chain|start|1"]'); await shot('31-chain-title');
+  await page.click('[data-arg="chain|start|1"]'); await page.waitForSelector('.gx-stones');
   const P = await page.evaluate(() => window.__bzg.R.ui.lib.chain.g.list[0]);
   const far = P.b;   // the goal is always in view and never touches the start (the shortest chain is 2+)
-  if (far) { await tapLL(...(await page.evaluate((c) => window.__bzg.byCc[c].at, far))); ok((await page.locator('.fb.bad').count()) === 1 && await page.evaluate(() => window.__bzg.R.ui.lib.chain.g.chain.length) === 1, 'a country that does not touch the chain is held, and explained'); }
+  if (far) { await tapLL(...(await page.evaluate((c) => window.__bzg.byCc[c].at, far))); ok((await page.locator('.gx-q.shake .gx-no').count()) === 1 && await page.evaluate(() => window.__bzg.R.ui.lib.chain.g.chain.length) === 1, 'a country that does not touch the chain is held, and explained'); }
   /* tap a point INSIDE the neighbour's drawn shape (a country's listed point can sit on its neighbour's land) */
   const nb = P.path[1]; await page.evaluate(() => document.querySelector('main .gmap svg').scrollIntoView({ block: 'center' }));
   const nbXY = await inside(page, `main .gmap path[data-cc="${nb}"]`); await tapXY(nbXY[0], nbXY[1]);
-  { const st = await page.evaluate((nb) => { const g = window.__bzg.R.ui.lib.chain.g; return { ok: g.chain[1] === nb, chain: g.chain.join(','), fb: (document.querySelector('.gm-chain .fb') || {}).innerText || '' }; }, nb);
+  { const st = await page.evaluate((nb) => { const g = window.__bzg.R.ui.lib.chain.g; return { ok: g.chain[1] === nb, chain: g.chain.join(','), fb: (document.querySelector('.gx-q') || {}).innerText || '' }; }, nb);
     ok(st.ok, `tapping a real neighbour adds it to the chain${st.ok ? '' : ` — tapped ${nb} at ${nbXY.map(Math.round)}, chain ${st.chain}, said "${st.fb}"`}`); }
   await shot('32-chain');
   await page.keyboard.press('u'); ok(await page.evaluate(() => window.__bzg.R.ui.lib.chain.g.chain.length) === 1, 'U undoes a step');
-  await page.keyboard.press('h'); await page.waitForSelector('.gm-nb');
+  await page.keyboard.press('h'); await page.waitForSelector('.gx-names');
   for (const c of P.path.slice(1)) { const i = await page.evaluate((c) => { const g = window.__bzg.R.ui.lib.chain.g; return window.__bzg.NB(g.chain[g.chain.length - 1]).indexOf(c); }, c); if (i >= 9 || i < 0) await page.evaluate((c) => window.__bzg.fire('lib', 'chain|step|' + c), c); else { await page.keyboard.press('h'); await page.keyboard.press(String(i + 1)); } }
   ok(await page.evaluate(() => { const g = window.__bzg.R.ui.lib.chain.g; return g.done[0] && g.done[0].stars === 3; }), 'walking the shortest chain earns ★★★');
   await page.keyboard.press('Enter');
   await page.evaluate(() => { window.__bzg.R.ui.lib.chain.g = null; });
 
   // Hot & Cold Compass: a guess far away tells distance and a direction; a tap on the capital finds it
-  await page.evaluate(() => window.__bzg.go('game', 'compass')); await page.click('[data-arg="compass|start"]'); await page.waitForSelector('.gmap.tap');
+  await page.evaluate(() => window.__bzg.go('game', 'compass')); await page.click('[data-arg="compass|start|1"]'); await page.waitForSelector('.gx-globe.tap canvas');
   const cc0 = await page.evaluate(() => window.__bzg.R.ui.lib.compass.g.list[0]), cap = await page.evaluate((c) => window.__bzg.byCc[c].capAt[0], cc0);
-  await tapLL(cap[0] > 0 ? cap[0] - 25 : cap[0] + 25, cap[1]);
+  /* a tap on the globe: turn it until the place faces us (its own keys do the same), then tap the place itself */
+  const tapGlobe = async (lat, lng) => {
+    await spinTo(lat, lng);
+    await page.waitForFunction(() => document.querySelector('#gx-globe').dataset.at); const v = (await page.locator('#gx-globe').getAttribute('data-at')).split(' ').map(Number), D = Math.PI / 180, b = await page.locator('#gx-globe').boundingBox();
+    const dl = (lng - v[1]) * D, x = Math.cos(lat * D) * Math.sin(dl), y = Math.cos(v[0] * D) * Math.sin(lat * D) - Math.sin(v[0] * D) * Math.cos(lat * D) * Math.cos(dl), z = Math.sin(v[0] * D) * Math.sin(lat * D) + Math.cos(v[0] * D) * Math.cos(lat * D) * Math.cos(dl);
+    if (z < 0.25) return false; await tapXY(b.x + v[3] + x * v[2], b.y + v[4] - y * v[2]); return true;
+  };
+  /* spin it by the keyboard until the place is in front */
+  const spinTo = async (lat, lng) => { await page.locator('#gx-globe').focus(); for (let i = 0; i < 80; i++) { await page.waitForFunction(() => document.querySelector('#gx-globe').dataset.at); const v = (await page.locator('#gx-globe').getAttribute('data-at')).split(' ').map(Number), dl = ((lng - v[1] + 540) % 360) - 180, da = lat - v[0]; if (Math.abs(dl) < 25 && Math.abs(da) < 25) return; await page.keyboard.press(Math.abs(dl) >= 25 ? (dl > 0 ? 'Shift+ArrowRight' : 'Shift+ArrowLeft') : (da > 0 ? 'Shift+ArrowUp' : 'Shift+ArrowDown')); await page.waitForTimeout(60); } };
+  await tapGlobe(cap[0] > 0 ? cap[0] - 25 : cap[0] + 25, cap[1]);
   const g1 = await page.evaluate(() => window.__bzg.R.ui.lib.compass.g.guesses[0]);
   ok(g1 && g1.km > 1000 && ['north', 'north-east', 'north-west', 'south', 'south-east', 'south-west'].includes(['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][g1.p]) && /km away, to the/.test(await page.locator('#gm-q').innerText()), `a guess south of the capital is told “${['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][g1 && g1.p]}”, and how far`);
   await shot('33-compass');
-  await tapLL(cap[0], cap[1]);
+  await tapGlobe(cap[0], cap[1]);
   ok(await page.evaluate(() => !!(window.__bzg.R.ui.lib.compass.g.done[0] || {}).found), 'a tap on the capital finds it');
   await page.evaluate(() => { window.__bzg.R.ui.lib.compass.g = null; });
 
   // Bigger or Smaller?: keys 1/2 answer; the reveal draws both at one true scale
-  await page.evaluate(() => window.__bzg.go('game', 'bigger')); await page.click('[data-arg="bigger|start"]'); await page.waitForSelector('.bg-pick');
-  await page.keyboard.press('1'); await page.waitForSelector('.gm-res');
-  ok(await page.locator('.bg-pick svg.shape').count() === 2, 'after an answer both countries are drawn at one true scale');
+  await page.evaluate(() => window.__bzg.go('game', 'bigger')); await page.click('[data-arg="bigger|start|1"]'); await page.waitForSelector('.bg-pick');
+  await page.keyboard.press('1'); await page.waitForSelector('.gx-sheet');
+  ok(await page.locator('.gx-true svg.shape').count() === 2, 'after an answer both countries are drawn at one true scale');
   await shot('34-bigger'); await noSideways('bigger');
   await page.evaluate(() => { window.__bzg.R.ui.lib.bigger.g = null; });
 
   // Shape Detective: a clue costs a point; a wrong pick holds; the right one by number key
-  await page.evaluate(() => window.__bzg.go('game', 'shape')); await page.click('[data-arg="shape|start"]'); await page.waitForSelector('.sd-shape svg');
-  await page.keyboard.press('c'); ok(await page.locator('.sd-clues li').count() === 1, 'C shows a clue');
+  await page.evaluate(() => window.__bzg.go('game', 'shape')); await page.click('[data-arg="shape|start|1"]'); await page.waitForSelector('.gx-out svg');
+  await page.keyboard.press('c'); ok(await page.locator('.gx-clues li.up').count() === 1, 'C shows a clue');
   const sp = await page.evaluate(() => { const P = window.__bzg.R.ui.lib.shape.g.list[0]; return { ans: P.opts.indexOf(P.cc), wrong: P.opts.findIndex((x) => x !== P.cc) }; });
   await page.keyboard.press(String(sp.wrong + 1)); ok(await page.locator('.sd-opts .opt.wrong').count() === 1, 'a wrong pick holds');
-  await page.keyboard.press(String(sp.ans + 1)); await page.waitForSelector('.gm-res');
+  await page.keyboard.press(String(sp.ans + 1)); await page.waitForSelector('.gx-sheet');
   ok(await page.evaluate(() => window.__bzg.R.ui.lib.shape.g.done[0].pts) === 3, 'one clue and one wrong pick: 5 − 2 = 3 points');
   await shot('35-shape');
   await page.evaluate(() => { window.__bzg.R.ui.lib.shape.g = null; });
 
   // Sun Clock: a tap question answered on the right longitude; night is drawn only after
-  await page.evaluate(() => window.__bzg.go('game', 'sunclock')); await page.click('[data-arg="sunclock|start"]'); await page.waitForSelector('#gm-q');
+  await page.evaluate(() => window.__bzg.go('game', 'sunclock')); await page.click('[data-arg="sunclock|start|1"]'); await page.waitForSelector('#gm-q');
   await page.evaluate(() => { const g = window.__bzg.R.ui.lib.sunclock.g; g.list[0] = { k: 'rise', A: { n: 'New Delhi', at: [28.6, 77.2] }, target: -12.8 }; window.__bzg.R.render(); });
   ok(await page.locator('.sc-night').count() === 0, 'night is not drawn before the answer');
   await tapLL(10, -13);
@@ -848,7 +857,7 @@ async function run(vp, tag) {
     if (q.kind === 'type') { await page.fill('#gb-in', q.ans); if (how === 'key') await page.press('#gb-in', 'Enter'); else await page.click('[data-arg="geobee|typed"]'); }
     else if (how === 'key') { await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.keyboard.press('1'); }
     else await page.click('.gb-opts .opt >> nth=0');
-    await page.waitForSelector('.gb-round');
+    await page.waitForSelector('.gx-sheet');
   };
   await gbAnswer('key');
   ok(await page.evaluate(() => { const g = window.__bzg.R.ui.lib.geobee.g; return g.c.log.length === 1 && g.c.field.every((f) => !f.out); }), 'Geo Bee: round one answered by key — and nobody sits down in round one');
@@ -860,14 +869,14 @@ async function run(vp, tag) {
 
   // Flag Sprint (F2): one flag by key, one by tap; a wrong pick holds with the right name shown
   await page.evaluate(() => window.__bzg.go('play')); await page.waitForSelector('.play-card');
-  await page.click('.play-card[data-arg=flagsprint]'); await page.waitForSelector('[data-arg="flagsprint|start"]');
-  await page.click('[data-arg="flagsprint|start"]'); await page.waitForSelector('.fs-flag');
+  await page.click('.play-card[data-arg=flagsprint]'); await page.waitForSelector('[data-arg="flagsprint|start|1"]');
+  await page.click('[data-arg="flagsprint|start|1"]'); await page.waitForSelector('.fs-flag');
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   const fsWrong = await page.evaluate(() => { const g = window.__bzg.R.ui.lib.flagsprint.g, P = g.run[g.i]; return P.opts.findIndex((o) => o !== P.cc); });
-  await page.keyboard.press(String(fsWrong + 1)); await page.waitForSelector('.fs-card.held');
-  ok(await page.locator('.fs-opts .opt.right').count() === 1 && await page.locator('.fs-opts .opt.wrong').count() === 1, 'Flag Sprint: a wrong pick by key holds, with the right one shown');
+  await page.keyboard.press(String(fsWrong + 1)); await page.waitForSelector('.fs-opts .miss');
+  ok(await page.locator('.fs-opts .opt.right').count() === 1 && await page.locator('.fs-opts .opt.miss').count() === 1, 'Flag Sprint: a wrong pick by key holds, with the right one shown');
   await shot('36d-flagsprint');
-  await page.keyboard.press('Enter'); await page.waitForSelector('.fs-card:not(.held)');
+  await page.keyboard.press('Enter'); await page.waitForSelector('.fs-opts:not(:has(.miss))');
   const fsRight = await page.evaluate(() => { const g = window.__bzg.R.ui.lib.flagsprint.g, P = g.run[g.i]; return P.opts.indexOf(P.cc); });
   await page.click(`.fs-opts .opt >> nth=${fsRight}`); await page.waitForTimeout(100);
   ok(await page.evaluate(() => { const g = window.__bzg.R.ui.lib.flagsprint.g; return g.right === 1 && g.i === 2 && /\d+s/.test(document.getElementById('fs-clock').textContent); }), 'Flag Sprint: a right pick by tap counts, and the clock runs');

@@ -43,7 +43,7 @@ try {
   await page.waitForSelector('.runner'); await page.click('[data-act=quitRun]'); await page.evaluate(() => window.__bzg.go('home'));
   await page.waitForSelector('[data-bz=home]');
   ok(await page.evaluate(() => window.__bzg.R.h.parent.streetview) === true, 'real photos are on by default');
-  await page.evaluate(() => window.__bzg.go('lib', 'geoguess')); await page.waitForSelector('.t-geo-intro');
+  await page.evaluate(() => window.__bzg.go('lib', 'geoguess')); await page.waitForSelector('.gx-title');
   await page.screenshot({ path: `${SHOTS}/photo-00-intro.png` });
   ok(await page.locator('[data-arg="geoguess|start"]').count() === 1, 'one journey: a single Play button');
   await page.click('[data-arg="geoguess|start"]'); await page.waitForSelector('.wo');
@@ -75,7 +75,7 @@ try {
     if (i === 0) await page.screenshot({ path: `${SHOTS}/photo-02-reveal.png` });
     await page.keyboard.press('Enter'); await page.waitForTimeout(300);
   }
-  await page.waitForSelector('.end-card');
+  await page.waitForSelector('.gx-end');
   ok(google.length >= 4, 'the first photo had no imagery and others were asked for');
   ok(await page.evaluate(() => window.__bzg.R.h.kids[0].lib.geoguess.rounds) === 1, 'a finished round is recorded');
 

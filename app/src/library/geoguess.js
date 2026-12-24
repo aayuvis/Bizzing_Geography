@@ -18,7 +18,8 @@ import { ico } from '../icons.js';
 import { POSTCARDS, postcardById } from '../data/postcards.js';
 import { PLACES } from '../data/places.js';
 import { SV_OK, SV_PANO } from '../data/sv-ok.js';
-import { worldSVG, nearCountry } from '../map.js';
+import { worldSVG, viewFor, nearCountry, countryAt } from '../map.js';
+import { title, end, collect, howAct } from '../games/stage.js';
 import { haversine, fmtKm, byCc, capOf, hemiNS, hemiEW } from '../geo.js';
 import { FAMOUS } from '../chapters/kit.js';
 import { seeded, shuffle, dayKey } from '../rand.js';
@@ -96,6 +97,11 @@ function card(g) {
   return { k, id, cc: p.cc, at: p.at, place: p.place, short: p.place.split(',')[0], clues: p.clues };
 }
 
+/* the reveal looks at the pin and the place, near when the guess was near — but never the short way over the date line */
+function revealBox(a, b) {
+  a = a || b; const la = [a[0], b[0]].sort((x, y) => x - y), lo = [a[1], b[1]].sort((x, y) => x - y), p = Math.max(12, (lo[1] - lo[0]) * 0.25), q = Math.max(9, (la[1] - la[0]) * 0.3);
+  return [Math.max(-180, lo[0] - p), Math.max(-85, la[0] - q), Math.min(180, lo[1] + p), Math.min(85, la[1] + q)];
+}
 /* The play screen is the picture (GeoGuessr's lesson): the place fills the
    stage, the map waits as a small inset in the corner. Click it (or M) and it
    opens; tap or drag to drop a pin; Guess confirms. A photo is two Street
@@ -115,26 +121,23 @@ function stagePic(c, g) {
 export function view(ctx) {
   const g = ctx.ui.g, d = ctx.data, on = !!ctx.photos;
   if (!g) {
-    const today = (d.daily || {})[dayKey()];
-    return `<div class="card t-geo-intro">
-      <div class="row gap wrap">
-        <button class="btn primary big" data-act="lib" data-arg="geoguess|start">Play a round of ${ROUND}</button>
-        <button class="btn big" data-act="lib" data-arg="geoguess|timed">${ico('timer')} Against the clock</button>
-        <button class="btn big" data-act="lib" data-arg="geoguess|daily" ${today != null ? 'disabled' : ''}>${today != null ? `Today’s place: ${pts(today)}` : 'Today’s place'}</button>
-        ${d.best ? `<span class="muted small">Best round <b>${d.best.toLocaleString('en-US')}</b> · ${d.rounds || 0} played</span>` : ''}
-      </div>
-      <div class="wo-how" id="wo-how" aria-label="How to play"><button class="read-btn" data-act="read" data-arg="#wo-how" aria-label="Read how to play" title="Read how to play">${ico('sound')}</button><span>${ico('eye')} <b>Look</b> at the place</span><span>${ico('map')} <b>Open</b> the map</span><span>${ico('pin')} <b>Pin</b> it, then Guess</span></div>
-      <p class="muted small">Up to 5,000 points a card. ${on ? `Rounds mix <b>real Street View photos</b> (${photoPool('11-14').length.toLocaleString('en-US')} places in ${new Set(photoPool('11-14').map((p) => p.cc)).size} countries, shot by Google) with <b>painted postcards</b> made with an AI image model; every card says which it is.`
-        : `${POSTCARDS.length} painted postcards of real kinds of places, made with an AI image model.${ctx.photosReady ? ' Real photos are switched off on this device (grown-ups’ page).' : ''}`}</p>
-    </div>`;
+    const today = (d.daily || {})[dayKey()], ways = [['start', 'Play', `${ROUND} places, as long as you like`, 'pin'], ['timed', 'Against the clock', `${TIMED[ctx.band] || 60} seconds a place`, 'timer']];
+    return title('geoguess', ctx, {
+      promise: 'You are somewhere on Earth. Where?', daily: false,
+      how: ['<b>Look</b> round the place: the land, the light, the roads, the roofs.', '<b>Open</b> the map and drop your pin.', '<b>Guess.</b> The nearer you are, the more it is worth, up to 5,000.'],
+      extra: `${ways.map(([id, n, say, i], j) => `<button class="gx-lv l${j}${j ? '' : ' own'}" data-act="lib" data-arg="geoguess|${id}"><span><b>${n}</b><i>${say}</i></span>${ico(i)}</button>`).join('')}
+        <button class="gx-lv day" data-act="lib" data-arg="geoguess|daily" ${today != null ? 'disabled' : ''}><span><b>Today’s place</b><i>${today != null ? `you got ${pts(today)}` : 'one for everyone, new tomorrow'}</i></span>${ico(today != null ? 'check' : 'sun')}</button>
+        ${d.best ? `<p class="gx-note">Best round <b>${d.best.toLocaleString('en-US')}</b>${d.bestKm != null && d.bestKm < 1e9 ? ` · nearest pin <b>${fmtKm(d.bestKm)}</b>` : ''}</p>` : ''}
+        <p class="gx-note">${on ? `Rounds mix <b>real Street View photos</b> (${photoPool('11-14').length.toLocaleString('en-US')} places in ${new Set(photoPool('11-14').map((p) => p.cc)).size} countries, shot by Google) with <b>painted postcards</b> made with an AI image model. Every card says which it is.`
+        : `${POSTCARDS.length} painted postcards of real kinds of places, made with an AI image model.${ctx.photosReady ? ' Real photos are switched off on this device (grown-ups’ page).' : ''}`}</p>`,
+    });
   }
   if (g.i >= g.cards.length) {
-    const tot = g.done.reduce((a, x) => a + x.pts, 0);
-    const near = g.done.filter((x) => x.km != null && x.km < 1000).length;
-    return `<div class="card end-card"><p class="kicker">${g.daily ? 'Today’s place' : g.timed ? 'Timed round complete' : 'Round complete'}</p><h2><span data-count="${tot}">${tot.toLocaleString('en-US')}</span> ${tot === 1 ? 'point' : 'points'}</h2>
-      <p>You read ${g.done.length} ${g.done.length === 1 ? 'place' : 'places'} in ${g.done.length} countries${near ? ` — ${near} within 1,000 km` : ''}.</p>
-      <ul class="t-geo-sum">${g.done.map((x) => `<li><b>${esc(x.place)}</b> — ${x.late ? "time ran out" : fmtKm(x.km) + " away"}, ${pts(x.pts)}</li>`).join('')}</ul>
-      <div class="row gap center"><button class="btn primary big" data-act="lib" data-arg="geoguess|start">Play again</button><button class="btn big" data-act="lib" data-arg="geoguess|home">Done</button></div></div>`;
+    const tot = g.done.reduce((a, x) => a + x.pts, 0), max = g.cards.length * 5000;
+    return end('geoguess', ctx, { score: tot, of: `of ${max.toLocaleString('en-US')} points`, kicker: g.daily ? 'Today’s place' : g.timed ? 'Against the clock' : g.place ? 'One place' : 'Round complete',
+      won: { stars: tot >= max * 0.7 ? 3 : tot >= max * 0.45 ? 2 : tot >= max * 0.2 ? 1 : 0, newTop: g.newTop }, again: [g.timed ? 'geoguess|timed' : 'geoguess|start', 'Play again'],
+      body: `<div class="gx-endmap">${worldSVG({ key: 'geoend', pins: g.done.flatMap((x, j) => [...(x.at ? [{ at: x.at, cls: 'guess', r: 5 }] : []), { at: x.to, cls: 'good', r: 6, label: String(j + 1) }]), arcs: g.done.filter((x) => x.at).map((x) => [x.at, x.to]), label: 'Your pins and the places' })}</div>
+        <ul class="gx-rows">${g.done.map((x, j) => `<li><b class="gx-num">${j + 1}</b><span><b>${esc(x.place)}</b><i>${x.late ? 'time ran out' : fmtKm(x.km) + ' away'}</i></span><b class="gx-n">${x.pts.toLocaleString('en-US')}</b></li>`).join('')}</ul>` });
   }
   const c = card(g), last = g.done[g.i], key = MAPK(g), big = !!(g.big || last);
   const so = g.done.reduce((a, x) => a + (x ? x.pts : 0), 0);
@@ -143,21 +146,22 @@ export function view(ctx) {
   if (g.guess) pins.push({ at: g.guess, cls: 'guess', r: 7, shape: PIN_PATH[skin] || null });
   if (last) pins.push({ at: c.at, cls: 'good', r: 8, label: c.short });
   const focus = g.focusMap; g.focusMap = false;   // focus the map once, when it opens
-  return `<div class="wo${big ? ' big' : ''}${last ? ' res' : ''}">
+  return `<div class="gx gx-wo" data-g="geoguess"><div class="wo${big ? ' big' : ''}${last ? ' res' : ''}">
+    <button class="gx-x" data-act="gameX" aria-label="Close">${ico('close')}</button>
     ${stagePic(c, g)}
     <div class="wo-hud"><span class="wo-chip">${g.daily ? 'Today’s place' : `Card ${g.i + 1} of ${g.cards.length}`} · ${c.k === 'photo' ? 'a real photo · Imagery © Google' : 'a painting, not a photo'}</span>
       <span class="row gap">${g.timed && !last ? `<span class="wo-chip wo-clock" role="timer" aria-live="off">${Math.max(0, Math.ceil((g.deadline - Date.now()) / 1000))}s</span>` : ''}${g.daily ? '' : `<span class="wo-chip wo-score">${pts(so)}</span>`}</span></div>
     <div class="wo-map"${focus ? ' data-autofocus="1"' : ''}>
       ${big && !last ? `<div class="wo-bar"><button class="btn small" data-act="mapZoom" data-arg="${key}|in" aria-label="Zoom in">＋</button><button class="btn small" data-act="mapZoom" data-arg="${key}|out" aria-label="Zoom out">－</button><button class="btn small" data-act="mapZoom" data-arg="${key}|home" aria-label="Whole map">⟲</button>
         <span class="wo-tip">${g.guess ? 'Drag the pin, or tap somewhere else' : 'Tap or drag to drop your pin'}</span><button class="btn small" data-act="lib" data-arg="geoguess|map|0" aria-label="Close the map (Esc)">✕</button></div>` : ''}
-      ${worldSVG({ key, tap: big && !last, drag: big && !last, pins, fill: last ? { [c.cc]: 'ok' } : {}, arcs: last && g.guess ? [[g.guess, c.at]] : [], label: 'Drop your pin where you think this is' })}
+      ${worldSVG({ key: last ? key + 'r' : key, view: last ? viewFor(revealBox(g.guess, c.at)) : null, tap: big && !last, drag: big && !last, pins, fill: last ? { [c.cc]: 'ok' } : {}, arcs: last && g.guess ? [[g.guess, c.at]] : [], label: 'Drop your pin where you think this is' })}
       ${big ? '' : `<button class="wo-open" data-act="lib" data-arg="geoguess|map|1" aria-label="Open the map (M)"><span>${ico('map')} ${g.guess ? 'Your pin' : 'Open the map'} <kbd>M</kbd></span></button>`}
       ${last ? '' : `<button class="btn primary wo-guess" data-act="lib" data-arg="geoguess|guess" ${g.guess ? '' : 'disabled'}>${g.guess ? 'Guess' : 'Place your pin on the map'} <kbd>G</kbd></button>`}
     </div>
-    ${last ? `<div class="card t-geo-res wo-res"><p class="kicker">${last.late ? 'Time ran out — no pin' : `${fmtKm(last.km)} away`} · <b data-count="${last.pts}">${last.pts.toLocaleString('en-US')}</b> ${last.pts === 1 ? 'point' : 'points'}</p><h3>${esc(c.place)}</h3>
+    ${last ? `<div class="t-geo-res wo-res"><p class="wo-big"><b data-count="${last.pts}">${last.pts.toLocaleString('en-US')}</b><span>${last.pts === 1 ? 'point' : 'points'}</span></p><span class="gx-meter" aria-hidden="true"><i style="width:${(last.pts / 50).toFixed(1)}%"></i></span><p class="wo-away">${last.late ? 'Time ran out — no pin' : `${fmtKm(last.km)} away`}</p><h3>${esc(c.place)}</h3>
         <p class="muted small">${c.k === 'photo' ? 'About this place:' : 'What gave it away:'}</p><ul>${c.clues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        <button class="btn primary big" data-act="lib" data-arg="geoguess|next">${g.i + 1 < g.cards.length ? 'Next place' : 'See the score'} <kbd>Enter</kbd></button></div>` : ''}
-  </div>`;
+        <button class="gx-btn" data-act="lib" data-arg="geoguess|next">${g.i + 1 < g.cards.length ? 'Next place' : 'See the score'} <kbd>Enter</kbd></button></div>` : ''}
+  </div></div>`;
 }
 
 export function act(name, arg, ctx) {
@@ -169,9 +173,10 @@ export function act(name, arg, ctx) {
   else if (name === 'timed') { newRound(ctx, false, true); ctx.sfx.click(); }
   else if (name === 'timeout' && g && g.timed && !g.done[g.i]) {
     if (g.guess) return act('guess', '', ctx);
-    const c = card(g); g.done[g.i] = { id: c.id, place: c.place, km: null, pts: 0, late: true }; g.big = false; ctx.sfx.bad();
+    const c = card(g); g.done[g.i] = { id: c.id, place: c.place, to: c.at, km: null, pts: 0, late: true }; g.big = false; ctx.sfx.bad();
   }
   else if (name === 'home') ctx.ui.g = null;
+  else if (name === 'how') howAct(ctx);
   else if (name === 'turn' && g && g.cards[g.i] && g.cards[g.i].k === 'photo') g.heading = ((g.heading || 0) + Number(arg) + 360) % 360;
   else if (name === 'map' && g && !g.done[g.i]) { g.big = arg === '1'; g.focusMap = g.big; }
   /* no imagery here: swap in a spare, never counted */
@@ -184,7 +189,8 @@ export function act(name, arg, ctx) {
   else if (name === 'tap' && g && !g.done[g.i]) { const t = JSON.parse(arg); if (t.lat != null) g.guess = [t.lat, t.lng]; }
   else if (name === 'guess' && g && g.guess && !g.done[g.i]) {
     const c = card(g), km = haversine(g.guess, c.at), pts = points(km);
-    g.done[g.i] = { id: c.id, place: c.place, km, pts }; g.big = false;
+    g.done[g.i] = { id: c.id, place: c.place, at: g.guess, to: c.at, km, pts }; g.big = false;
+    if (countryAt(g.guess) === c.cc) collect(ctx.data, g, c.cc);   // the pin is in the right country: that country is on your map
     ctx.data.bestKm = Math.min(ctx.data.bestKm ?? 1e9, Math.round(km));
     if (pts >= 2500) { ctx.sfx.good(); ctx.tick(true, pts >= 4500 ? 3 : pts >= 3500 ? 2 : 1); } else ctx.sfx.bad();
   } else if (name === 'next' && g && g.done[g.i]) {
@@ -196,7 +202,7 @@ export function act(name, arg, ctx) {
       if (ctx.earn && !g.place) ctx.earn('stop');   // a round finished: the standard 5 (one place of the hour is not a round)
       if (ctx.kid) ctx.kid.last = { k: 'geo', title: 'Where on Earth?', n: Math.max(tot, d.best || 0), at: Date.now() };
       if (g.daily) { d.daily = d.daily || {}; d.daily[dayKey()] = tot; const ks = Object.keys(d.daily).sort(); while (ks.length > 30) delete d.daily[ks.shift()]; }
-      else if (!g.place) { d.rounds = (d.rounds || 0) + 1; if (tot > (d.best || 0)) { d.best = tot; ctx.confetti(40); ctx.sfx.level(); } }
+      else if (!g.place) { d.rounds = (d.rounds || 0) + 1; if (tot > (d.best || 0)) { g.newTop = d.best > 0; d.best = tot; ctx.confetti(40); ctx.sfx.level(); } }
       ctx.save();
     }
   }

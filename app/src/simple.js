@@ -22,6 +22,7 @@ import { EXPEDITIONS } from './data/expeditions.js';
 import { missDue, missCount } from './mistakes.js';
 import * as CZ from './coach.js';
 import { SHELF, GAMES } from './library/index.js';
+import { gameTile } from './games/tile.js';
 import { feedOn } from './feed.js';
 import { byAvatar } from './avatars.js';
 import { balance } from './family.js';
@@ -103,7 +104,7 @@ function explore(k) {
   const h = R.h;
   const find = `<button class="gs-find" data-act="nav" data-arg="search"><span aria-hidden="true">${ico('search')}</span><span>Countries, capitals, cities, words…</span></button>`;
   const feed = feedOn(h) ? `<button class="gs-card gs-feed" data-act="nav" data-arg="feed"><b>My Feed</b><span>Today's cards</span><span class="gs-chev" aria-hidden="true">${ico('next')}</span></button>` : '';
-  const games = GAMES.map((g) => tile(esc(g.name), '', art(g.art), 'openGame', g.id)).join('');
+  const games = GAMES.map((g) => gameTile(g, (k.lib || {})[g.id], esc)).join('');
   const tools = SHELF.map((t) => tile(esc(t.name), '', art(t.art), 'openTool', t.id)).join('');
   return `<div class="gs-page">${head('Explore')}${find}${feed}${section('Play', `<div class="gs-tiles">${games}</div>`)}${section('Library', `<div class="gs-tiles">${tools}</div>`)}</div>`;
 }

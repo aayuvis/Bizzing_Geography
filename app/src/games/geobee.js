@@ -11,7 +11,9 @@
 import { GAME_META } from './meta.js';
 import { correct } from '../stops.js';
 import { RIVALS, SPECS, SUDDEN_AT, newContest, childQuestion, playRound, championship, runOut, live, bot, monthKey, monthSeed, hardness, leaks } from './geobee-engine.js';
-import { readBtn, titleCard, finishCard, hud, esc } from './kit.js';
+import { ico, esc } from './kit.js';
+import { collect, fresh, frame, pill, prompt, answers, sheet, title, end as endPage, howAct } from './stage.js';
+import { QUIZ } from '../geo.js';
 
 export const TOOL = GAME_META.geobee;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -36,67 +38,52 @@ function start(ctx) {
   ask(ctx.ui.g);
 }
 
+/* the stage: everyone still standing in a line under the lamp, those who sat down behind them, smaller */
+function stage(c, k, r, g) {
+  const li = (f) => { const res = r && r.res[f.id], just = r && (r.out || []).includes(f.id);
+    return `<li class="${[f.you && 'you', f.out && 'out', just && 'just', res === true && 'r', res === false && 'w'].filter(Boolean).join(' ')}">${disc(f, k)}<span>${esc(nameOf(f.id))}</span></li>`; };
+  const up = c.field.filter((f) => !f.out), out = c.field.filter((f) => f.out);
+  return `<div class="gb-stage"><ol class="gb-field" aria-label="Still standing">${up.map(li).join('')}</ol>${out.length ? `<ol class="gb-field gb-down${fresh(g, 'o' + out.length)}" aria-label="Sitting down">${out.map(li).join('')}</ol>` : ''}</div>`;
+}
 export function view(ctx) {
   const g = ctx.ui.g, d = ctx.data, mk = monthKey();
   if (!g) {
     const mine = (d.months || {})[mk];
-    return `${titleCard(TOOL, {
-      how: ['You and ten rivals. One question each, every round. Miss yours and you sit down — but nobody sits down in round one.',
+    return title('geobee', ctx, {
+      promise: `${monthName()}’s Bee: you and ten rivals. Last one standing wins.`, daily: false,
+      how: ['One question each, every round. Miss yours and you sit down. Nobody sits down in round one.',
         'If everybody misses, the round is played again. With two left, the last one standing must get one more to win.',
-        `The questions climb the roads of the Atlas. This is <b>${monthName()}’s Bee</b>: the same questions all month.`],
-      starts: [['geobee|start', mine ? `${monthName()}’s Bee again` : `Enter ${monthName()}’s Bee`]],
-      best: mine ? `This month: ${ordinal(mine)} of 11${d.bestPlace ? ` · best ever ${ordinal(d.bestPlace)}` : ''} · ${d.plays || 0} played` : d.bestPlace ? `Best ever: ${ordinal(d.bestPlace)} of 11` : '',
-    })}
-    <h2 class="sec-h">The field</h2>
-    <p class="muted">Suki is still unshakeable.</p>
-    <div class="gb-rivals">${RIVALS.map((b, i) => `<div class="card gb-rival">${disc({ id: b.id })}<div><b>${esc(b.name)}, ${b.age}</b><p>${esc(b.note)}</p><p class="muted small">Tell: ${esc(b.tell)}${b.spec ? ` · here, strongest on ${esc(SPECS[b.spec])}` : ''}</p></div></div>`).join('')}</div>`;
+        `The questions climb the roads of the Atlas. ${monthName()}’s are the same all month.`],
+      extra: `<button class="gx-lv l1 own" data-act="lib" data-arg="geobee|start"><span><b>${mine ? 'Enter again' : 'Enter the Bee'}</b><i>${mine ? `this month: ${ordinal(mine)} of 11` : 'ten rivals are waiting'}${d.bestPlace ? ` · best ever ${ordinal(d.bestPlace)}` : ''}</i></span>${ico('medal')}</button>
+        <details class="gx-rivals"><summary>Meet the ten</summary><div class="gb-rivals">${RIVALS.map((b) => `<div class="gb-rival">${disc({ id: b.id })}<div><b>${esc(b.name)}, ${b.age}</b><p>${esc(b.note)}</p><p class="small">Tell: ${esc(b.tell)}${b.spec ? ` · here, strongest on ${esc(SPECS[b.spec])}` : ''}</p></div></div>`).join('')}</div></details>`,
+    });
   }
   const c = g.c, k = ctx.kid, you = c.field.find((f) => f.you);
   if (g.phase === 'end') {
     const win = c.winner === 'you', podium = c.field.slice().sort((a, b) => a.place - b.place).slice(0, 3);
-    return `${finishCard({ kicker: `${monthName()}’s Bee`, title: win ? 'You won the Bee!' : `You finished ${ordinal(you.place)} of 11.`,
-      lines: [win ? `It took ${c.round - 1} rounds.` : `${esc(bot(c.winner).name)} won it, in round ${c.round - 1}.`,
-        `<span class="gb-podium">${podium.map((f) => `<span class="gb-pod p${f.place}">${disc(f, k)}<b>${esc(nameOf(f.id))}</b><i>${ordinal(f.place)}</i></span>`).join('')}</span>`,
-        `Your best this month: ${ordinal((ctx.data.months || {})[monthKey()] || you.place)} of 11. A new Bee opens on the first of next month.`,
-        'You practised: everything on the roads of the Atlas, under a little pressure.'],
-      again: ['geobee|start', 'Play this month’s Bee again'], home: 'geobee|home' })}`;
+    return endPage('geobee', ctx, { kicker: `${monthName()}’s Bee`, score: win ? '1st' : ordinal(you.place), of: win ? 'You won the Bee!' : 'of 11', again: ['geobee|start', 'Play again'],
+      body: `<div class="gb-podium">${[podium[1], podium[0], podium[2]].filter(Boolean).map((f) => `<div class="gb-pod p${f.place}">${disc(f, k)}<b>${esc(nameOf(f.id))}</b><i>${ordinal(f.place)}</i></div>`).join('')}</div>`,
+      lines: [win ? `It took ${c.round - 1} rounds.` : `${esc(bot(c.winner).name)} won it, in round ${c.round - 1}.`, `Your best this month: ${ordinal((d.months || {})[mk] || you.place)}.`] });
   }
-  const r = g.last;
-  const field = `<ol class="gb-field" aria-label="The field">${c.field.map((f) => {
-    const res = r && r.res[f.id];
-    return `<li class="${[f.you && 'you', f.out && 'out', res === true && 'r', res === false && 'w'].filter(Boolean).join(' ')}">${disc(f, k)}<span>${esc(nameOf(f.id))}</span>${f.out ? '<i>out</i>' : ''}</li>`;
-  }).join('')}</ol>`;
-  const chips = hud([`Round <b>${g.phase === 'round' ? c.round - 1 : c.round}</b>`, `${live(c).length} still standing`, c.round > SUDDEN_AT ? 'Sudden death' : '']);
-  if (g.phase === 'ask' || g.phase === 'champ') {
-    const q = g.q;
-    const answers = q.kind === 'type'
-      ? `<div class="row gap gb-type"><input id="gb-in" class="inp big" autofocus data-lib-quiet="typed" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" aria-label="Your answer"><button class="btn primary big" data-act="lib" data-arg="geobee|typed">Answer <kbd>Enter</kbd></button></div>`
-      : `<div class="choice-row gb-opts">${q.opts.map((o, i) => `<button class="btn big opt" data-act="lib" data-arg="geobee|pick|${esc(o)}"><span>${esc(o)}</span> <kbd>${i + 1}</kbd></button>`).join('')}</div>`;
-    return `${chips}${field}
-      <div class="card gb-q">
-        ${g.phase === 'champ' ? '<p class="chip gold">Championship question — get this and you win</p>' : '<p class="kicker">Your question</p>'}
-        <div class="gm-prompt"><p class="long-q" id="gm-q">${esc(q.text)}</p>${readBtn('#gm-q')}</div>
-        ${q.html ? `<div class="gb-fig">${q.html}</div>` : ''}
-        ${answers}
-      </div>`;
-  }
-  /* phase 'round': the round's results */
-  const outs = (r.out || []).map(nameOf);
-  return `${chips}${field}
-    <div class="card gb-round gm-res">
-      <p class="fb ${g.youRight ? 'good' : g.youRight === false ? 'bad' : ''}">${g.youRight == null ? '' : g.youRight ? 'You got yours.' : `You missed yours. It was <b>${esc(g.q.ans)}</b>${/[.!?]$/.test(g.q.ans) ? "" : "."}`}</p>
-      ${g.youRight === false && g.q.why ? `<p class="muted small">${esc(g.q.why)}</p>` : ''}
-      ${r.note ? `<p>${esc(r.note)}</p>` : ''}
-      ${outs.length ? `<p><b>Sitting down:</b> ${outs.map(esc).join(', ')}.</p>` : (!r.note ? '<p>Nobody sat down this round.</p>' : '')}
-      ${you.out ? '<p class="muted">You are out — the rest is played through to see who wins.</p>' : ''}
-      <button class="btn primary big" data-act="lib" data-arg="geobee|next">${you.out || c.over ? 'See the result' : 'Next round'} <kbd>Enter</kbd></button>
-    </div>`;
+  const r = g.last, sudden = c.round > SUDDEN_AT, asking = g.phase !== 'round', q = g.q;
+  const top = `<b class="gx-kick">Round ${asking ? c.round : c.round - 1}${sudden ? ' · sudden death' : ''}</b>${pill(`<b>${live(c).length}</b> standing`)}`;
+  const outs = !asking ? (r.out || []).map(nameOf) : [];
+  const right = g.youRight, tell = asking ? '' : `${r.note ? `${esc(r.note)} ` : ''}${outs.length ? `<b>Sitting down:</b> ${outs.map(esc).join(', ')}.` : r.note ? '' : 'Nobody sat down this round.'}`;
+  return frame('geobee', { pal: !q.html, cls: `gb${asking ? '' : right ? ' is-right' : right === false ? ' is-wrong' : ''}`, top,
+    ask: prompt(asking && g.phase === 'champ' ? `<i class="gb-champ">Get this and you win</i>${esc(q.text)}` : esc(q.text)),
+    board: `${stage(c, k, asking ? null : r, g)}${q.html ? `<div class="gb-fig">${q.html}</div>` : ''}`,
+    foot: q.kind === 'type'
+      ? `<div class="gb-type gb-q"><input id="gb-in" class="inp big" ${asking ? 'autofocus' : `disabled value="${esc(g.given || '')}"`} data-lib-quiet="typed" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer" aria-label="Your answer">${asking ? '<button class="gx-btn" data-act="lib" data-arg="geobee|typed">Answer <kbd>Enter</kbd></button>' : ''}</div>`
+      : answers('geobee', q.opts, { done: !asking, state: (o) => (asking ? '' : o === q.ans ? 'right' : o === g.given ? 'wrong' : 'gone'), cls: 'gb-q gb-opts' + fresh(g, 'q' + c.log.length + (asking ? '' : 'r')) }),
+    sheet: asking ? '' : sheet({ ok: right !== false, title: right ? 'You are still standing!' : right === false ? `It was ${esc(q.ans)}` : 'The round goes on',
+      body: `${right === false && q.why ? `${esc(q.why)} ` : ''}${tell}${you.out ? ' You sit down now, and the rest play on.' : ''}`,
+      next: 'geobee|next', label: you.out || c.over ? 'See the result' : 'Next round' }) });
 }
 
 function answer(given, ctx) {
   const g = ctx.ui.g;
   const right = given !== '' && correct(g.q, given);
-  g.youRight = right; ctx.ui.typed = '';
+  g.youRight = right; g.given = given; ctx.ui.typed = ''; const land = right && QUIZ.find((c) => c.name === g.q.ans); if (land) collect(ctx.data, g, land.cc);
   ctx.tick(right); right ? ctx.sfx.good() : ctx.sfx.bad();
   if (g.phase === 'champ') { championship(g.c, right); g.last = { ...g.c.log.at(-1), res: { you: right } }; }
   else g.last = playRound(g.c, right);
@@ -120,6 +107,7 @@ export function act(name, arg, ctx) {
   const g = ctx.ui.g;
   if (name === 'start') { start(ctx); ctx.sfx.click(); return; }
   if (name === 'home') { ctx.ui.g = null; return; }
+  if (name === 'how') { howAct(ctx); return; }
   if (!g || g.phase === 'end') return;
   if ((g.phase === 'ask' || g.phase === 'champ') && name === 'pick' && g.q.kind === 'mc') answer(arg, ctx);
   else if ((g.phase === 'ask' || g.phase === 'champ') && name === 'typed' && g.q.kind === 'type') { const v = String(arg || ctx.ui.typed || '').trim(); if (v) answer(v, ctx); }

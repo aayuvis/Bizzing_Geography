@@ -157,7 +157,7 @@ section below) is one switch away — Grown-ups → "Original layout", kept on t
 - **test/simple-ui.mjs** (in `npm run check`): five tabs as rail and bar, one filled button a page (watched to fail on a
   second), one close button back to its tab, Continue, nothing sideways or under 13px, light and dusk, the switch,
   `?demo` writes nothing. `test/ui.mjs`, `photos-ui.mjs` and `feed-ui.mjs` pin the original layout on.
-- **Not yet in it: the games' one look** (Bee's: one solid colour and one character a game). That is the next step.
+- **The games have one look of their own**, in both layouts: see Play.
 
 ## The shape of the app (the family's, harmonised)
 
@@ -250,8 +250,22 @@ in the last 30 days — never a streak), their three targets, the ten-road ladde
 
 Nine games on the **Play** tab, each a Library-contract file in `src/games/` (`TOOL`, `view`,
 `act`, `key`, `selftest`), routed at `#/game/<id>` (an old `#/lib/geoguess` link lands there).
-`games/meta.js` names them; `games/kit.js` is the shared title card, finish card and HUD.
-Every fact a game asks comes from the data, and each proves its puzzles before showing them:
+`games/meta.js` names them; `games/kit.js` holds today's round and the small helpers.
+Every fact a game asks comes from the data, and each proves its puzzles before showing them.
+
+**One stage (the owner, 24 Dec 2026: "5x quality, ux, ui and engagement"; Bee's games' one look).** `src/games/stage.js` +
+`styles/stage.css`: a game owns the window in both layouts (`chrome.js shell({stage})`) — one solid colour (`[data-g]`, light
+and dusk), one creature (`hero` in `meta.js`, drawn on the shelf by `tile.js`), one dark button, a question, a board as big as
+the window allows, solid numbered answers, and a sheet that says what happened. A round never scrolls. ONE way out, ✕: round →
+first page → the games. New games use `title / frame / answers / sheet / end`; never a card or a bar of their own.
+- **Levels**: Easy · Medium · Hard (`LEVELS`; the band's own is the dark one, any may be played), three stars each kept for good
+  (`d.stars`, `d.top`). **Your map** (`d.got`): a country answered right is lit — its FILL only, the 195 only, never "captured".
+- **Compass is a globe** (`games/globe.js`, canvas, drag / arrows / +−; `mount(root, ctx)` puts it back after a redraw) on a stage
+  that turns hot or cold; **Bigger or Smaller?** shrinks both countries from map size to true size; **Shape Detective**
+  turns outlines round on Hard; **Sun Clock** has an hour ruler and the night comes round; **Flag Sprint** a ring clock.
+- A medal won mid-round waits for the round's end (Trade Winds has none, so it may show). Nothing rewards a run of right answers.
+- `test/games-ui.mjs` (in `npm run check`) plays all nine at three sizes, both layouts, light and dusk, reduced motion: every button on
+  screen, uncovered and ≥ 44px, text ≥ 13px, 4.5:1, nine colours, X, a whole game by keys. Watched to fail on pushed-off answers and a repeated colour.
 
 - **Shelly's Trade Winds: The Long Voyage** (the flagship, the owner's story made a game; `tradewinds.js` screen,
   `tw-voyage.js` rules, `tw-story.js` tables; the measured sea of `tw-engine.js`/`tw-data.js` underneath,

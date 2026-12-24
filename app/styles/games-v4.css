@@ -17,7 +17,7 @@
 .gb-field li.r .gb-disc{outline:3px solid var(--mastered);outline-offset:2px}
 .gb-field li.w:not(.out) .gb-disc{outline:3px solid var(--fix);outline-offset:2px}
 .gb-field li.you > span:not(.gb-disc){font-weight:800}
-.gb-q,.gb-round{max-width:820px;margin:0 auto}
+.gb-q{max-width:820px;margin:0 auto}
 .gb-fig{display:flex;justify-content:center;margin:6px 0 10px;max-width:100%;overflow:hidden}
 .gb-fig svg,.gb-fig img{max-width:100%;height:auto}
 .gb-opts{margin-top:10px}
@@ -29,12 +29,10 @@
 .gb-pod.p1 .gb-disc{width:52px;height:52px;font-size:22px}
 
 /* ---------------------------------------------------------------- Flag Sprint */
-.fs-card{max-width:720px;margin:0 auto;text-align:center}
-.fs-card.held{cursor:pointer}
+
 .fs-flag{display:block;margin:6px auto 12px;width:min(240px,70vw);height:auto;aspect-ratio:4/3;object-fit:contain;border-radius:6px;box-shadow:var(--sh-raised)}
 .fs-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fs-opts .opt{width:100%;justify-content:space-between}
-.fs-mini{display:inline-flex;align-items:center;gap:4px;margin:2px 6px;white-space:nowrap}
-.fs-mini img{border-radius:2px}
+
 #fs-clock{font-variant-numeric:tabular-nums;font-weight:800}
 @media (max-width:520px){.fs-opts{grid-template-columns:1fr}.gb-field li{width:52px}.gb-disc{width:32px;height:32px;font-size:15px}}

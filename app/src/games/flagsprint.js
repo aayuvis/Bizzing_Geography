@@ -15,7 +15,8 @@ import { GAME_META } from './meta.js';
 import { QUIZ, byCc } from '../geo.js';
 import { FAMOUS } from '../chapters/kit.js';
 import { seeded, shuffle } from '../rand.js';
-import { readBtn, titleCard, finishCard, hud, esc, todaySeed, todayStart, keepToday } from './kit.js';
+import { esc, todaySeed, keepToday } from './kit.js';
+import { LEVELS, LV_BAND, levelOf, keepRound, starsOf, collect, fresh, frame, pill, prompt, answers, title, end, onward, howAct } from './stage.js';
 
 export const TOOL = GAME_META.flagsprint;
 export const SECONDS = 60;
@@ -33,20 +34,23 @@ export const setClock = (fn) => { clock = fn || (() => Date.now()); };
 export const POOL = QUIZ.filter((c) => c.hasFlag !== false);
 const poolFor = (band) => (band === '6-7' ? POOL.filter((c) => FAMOUS.has(c.cc)) : POOL);
 /* four names for one flag: the answer and three from its continent where there are enough */
-export function optionsFor(cc, r, pool = POOL) {
+export function optionsFor(cc, r, pool = POOL, n = 4) {
   const c = byCc[cc];
   const near = shuffle(pool.filter((x) => x.cc !== cc && x.cont === c.cont && !twin(x.cc, cc)), r);
   const far = shuffle(pool.filter((x) => x.cc !== cc && x.cont !== c.cont && !twin(x.cc, cc)), r);
-  const wrong = [...near, ...far].slice(0, 3).map((x) => x.cc);
+  const wrong = [...near, ...far].slice(0, n - 1).map((x) => x.cc);
   return shuffle([cc, ...wrong], seeded('fs|' + cc + '|' + wrong.join()));
 }
 /* a run: every flag of the pool once, in a seeded order (no one names 195 in a minute) */
-export function makeRun(seed, band) {
+export function makeRun(seed, band, n = 4) {
   const r = seeded(seed), pool = poolFor(band);
-  return shuffle(pool, r).map((c) => ({ cc: c.cc, opts: optionsFor(c.cc, r, pool.length >= 40 ? pool : POOL) }));
+  return shuffle(pool, r).map((c) => ({ cc: c.cc, opts: optionsFor(c.cc, r, pool.length >= 40 ? pool : POOL, n) }));
 }
-function start(ctx, daily) {
-  ctx.ui.g = { run: makeRun(daily ? todaySeed('flagsprint') : 'fs' + Date.now() + Math.random(), daily ? '8-10' : ctx.band), i: 0, right: 0, wrong: [], t0: clock(), hold: null, over: false, daily };
+/* a good minute, level by level: what three stars' full mark means (a child who knows a flag names it in about two
+   seconds; six names take longer to read) */
+export const GOOD = [18, 22, 20];
+function start(ctx, daily, lv) {
+  ctx.ui.g = { run: makeRun(daily ? todaySeed('flagsprint') : 'fs' + Date.now() + Math.random(), LV_BAND[lv], lv === 2 ? 6 : 4), i: 0, right: 0, won: null, got: [], wrong: [], t0: clock(), hold: null, over: false, daily, lv };
   arm(ctx);
 }
 const left = (g) => Math.max(0, SECONDS * 1000 - (clock() - g.t0));
@@ -66,7 +70,7 @@ function arm(ctx) {
   const g0 = ctx.ui.g;
   beat = setInterval(() => {
     if (ctx.ui.g !== g0 || g0.over) { clearInterval(beat); return; }
-    const el = document.getElementById('fs-clock'); if (el) el.textContent = Math.ceil(left(g0) / 1000) + 's';
+    const el = document.getElementById('fs-clock'); if (el) { el.textContent = Math.ceil(left(g0) / 1000) + 's'; const ring = el.closest('.gx-clock'); if (ring) { ring.style.setProperty('--p', (left(g0) / (SECONDS * 1000)).toFixed(4)); ring.classList.toggle('low', left(g0) <= 10000); } }
     if (step(ctx)) { if (g0.over) clearInterval(beat); ctx.render(); }
   }, 250);
 }
@@ -74,38 +78,39 @@ function finish(ctx) {
   const g = ctx.ui.g, d = ctx.data; if (!g || g.over) return;
   g.over = true; g.hold = null;
   d.plays = (d.plays || 0) + 1;
-  if (g.daily) keepToday(d, g.right); else if (g.right > (d.best || 0)) d.best = g.right;
-  if (ctx.session) ctx.session(); if (ctx.earn) ctx.earn('stop'); ctx.save();
+  if (g.daily) { keepToday(d, g.right); g.won = { stars: starsOf(g.right / GOOD[1]) }; } else g.won = keepRound(d, g.lv, g.right, GOOD[g.lv]);
+  if (ctx.sfx.finish) ctx.sfx.finish(); if (ctx.session) ctx.session(); if (ctx.earn) ctx.earn('stop'); ctx.save();
 }
 
+const flag = (cc, w) => `<img src="flags/${cc.toLowerCase()}.svg" alt="" width="${w}" height="${(w * 3) / 4}">`;
 export function view(ctx) {
-  const g = ctx.ui.g, d = ctx.data;
-  if (!g) return titleCard(TOOL, {
-    how: ['A flag appears. Four names. Tap the country it belongs to — or press 1, 2, 3 or 4.', 'Name as many as you can in <b>60 seconds</b>. No flag comes twice.'],
-    starts: [['flagsprint|start', 'Start the sprint'], todayStart('flagsprint', d, (x) => `${x} flags`)],
-    best: d.best ? `Best sprint: ${d.best} flags · ${d.plays || 0} played` : '',
-    note: 'Only the 195 countries are asked — the UN’s members and its two observer states.',
+  const g = ctx.ui.g;
+  if (!g) return title('flagsprint', ctx, {
+    promise: 'Sixty seconds. How many flags can you name?',
+    levels: ['famous flags, four names', 'all 195, four names', 'all 195, six names'], fmt: (x) => `${x} ${x === 1 ? 'flag' : 'flags'}`,
+    how: ['A flag comes up. Tap the country it belongs to.', 'Name as many as you can before the ring runs out. No flag comes twice.'],
   });
   if (g.over) {
-    return finishCard({ kicker: g.daily ? 'Today’s round' : 'Time!', count: g.right, title: g.right === 1 ? 'flag in 60 seconds' : 'flags in 60 seconds',
-      lines: [g.wrong.length ? `To look at again: ${g.wrong.slice(0, 8).map((cc) => `<span class="fs-mini"><img src="flags/${cc.toLowerCase()}.svg" alt="" width="30" height="22"> ${esc(byCc[cc].name)}</span>`).join(' ')}` : 'Not one wrong.',
-        !g.daily && d.best ? `Your best: ${d.best}.` : '', 'You practised: the flags of the world, and looking closely.'],
-      again: ['flagsprint|start', 'Sprint again'], home: 'flagsprint|home' });
+    const on = onward('flagsprint', g.lv, g.won.stars, g.daily);
+    return end('flagsprint', ctx, { score: g.right, of: g.right === 1 ? 'flag in 60 seconds' : 'flags in 60 seconds', kicker: g.daily ? 'Today’s round' : LEVELS[g.lv], won: g.won, ...on,
+      body: g.wrong.length ? `<h2 class="gx-h">Look at these again</h2><div class="gx-again">${[...new Set(g.wrong)].slice(0, 8).map((cc) => `<figure>${flag(cc, 120)}<figcaption>${esc(byCc[cc].name)}</figcaption></figure>`).join('')}</div>` : '' });
   }
-  const P = g.run[g.i], h = g.hold;
-  return `${hud([`<span id="fs-clock" role="timer" aria-live="off">${Math.ceil(left(g) / 1000)}s</span>`, `Right: <b>${g.right}</b>`, g.daily ? 'Today’s round' : ''])}
-    <div class="card fs-card${h ? ' held' : ''}" ${h ? 'data-act="lib" data-arg="flagsprint|skip"' : ''}>
-      <div class="gm-prompt"><p class="long-q" id="gm-q">${h ? `That is the flag of <b>${esc(byCc[P.cc].name)}</b>.` : 'Whose flag is this?'}</p>${readBtn('#gm-q')}</div>
-      <img class="fs-flag" src="flags/${P.cc.toLowerCase()}.svg" alt="A flag" width="240" height="180">
-      <div class="choice-row fs-opts">${P.opts.map((x, j) => `<button class="btn big opt${h && x === P.cc ? ' right' : ''}${h && x === h.pick ? ' wrong' : ''}" data-act="lib" data-arg="flagsprint|${h ? 'skip' : 'pick|' + x}"><span>${esc(byCc[x].name)}</span> <kbd>${j + 1}</kbd></button>`).join('')}</div>
-      ${h ? '<p class="muted small center-t">Tap, or press Enter, to go on.</p>' : ''}
-    </div>`;
+  const P = g.run[g.i], h = g.hold, l = left(g);
+  return frame('flagsprint', { cls: h ? 'is-wrong' : '',
+    top: `<div class="gx-wall" aria-label="${g.right} named">${g.got.slice(-14).map((cc, i, a) => `<span class="${i === a.length - 1 ? fresh(g, 'w' + g.got.length, 'pop').trim() : ''}">${flag(cc, 32)}</span>`).join('')}</div>${pill(`<b>${g.right}</b>`, `${g.right} named`)}`,
+    ask: prompt(h ? `That is <b>${esc(byCc[P.cc].name)}</b>.` : 'Whose flag is this?'),
+    board: `<div class="gx-flagbox${fresh(g, 'f' + g.i, 'slide')}"><img class="fs-flag" src="flags/${P.cc.toLowerCase()}.svg" alt="A flag" width="480" height="360"></div>
+      <div class="gx-clock${l <= 10000 ? ' low' : ''}" style="--p:${(l / (SECONDS * 1000)).toFixed(4)}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle class="t" cx="50" cy="50" r="43" pathLength="1"/></svg><b id="fs-clock" role="timer" aria-live="off">${Math.ceil(l / 1000)}s</b></div>`,
+    /* while a miss is held, a tap on any block goes on (the hold's own rule, above) */
+    foot: h ? answers('flagsprint', P.opts, { act: 'skip', state: (x) => (x === P.cc ? 'right' : x === h.pick ? 'miss' : 'dim'), html: (x) => `<span>${esc(byCc[x].name)}</span>`, cls: 'fs-opts' })
+      : answers('flagsprint', P.opts, { html: (x) => `<span>${esc(byCc[x].name)}</span>`, cls: 'fs-opts' + fresh(g, 'q' + g.i) }) });
 }
 
 export function act(name, arg, ctx) {
   const g = ctx.ui.g;
-  if (name === 'start') { start(ctx, false); ctx.sfx.click(); return; }
-  if (name === 'daily') { start(ctx, true); return; }
+  if (name === 'start') { start(ctx, false, levelOf(arg, ctx)); ctx.sfx.click(); return; }
+  if (name === 'daily') { start(ctx, true, 1); return; }
+  if (name === 'how') { howAct(ctx); return; }
   if (name === 'home') { ctx.ui.g = null; return; }
   if (!g || g.over) return;
   if (left(g) <= 0) { finish(ctx); return; }
@@ -114,7 +119,7 @@ export function act(name, arg, ctx) {
     const P = g.run[g.i];
     if (!P.opts.includes(arg)) return;
     const right = arg === P.cc; ctx.tick(right);
-    if (right) { g.right++; g.i++; ctx.sfx.good(); }
+    if (right) { g.right++; g.got.push(P.cc); collect(ctx.data, g, P.cc); g.i++; ctx.sfx.good(); }
     else { g.wrong.push(P.cc); g.hold = { pick: arg, until: clock() + HOLD }; ctx.sfx.bad(); }
   }
   if (g.i >= g.run.length) finish(ctx);
@@ -139,6 +144,7 @@ export function selftest(ok) {
     const same = run.filter((x) => x.opts.filter((o) => byCc[o].cont === byCc[x.cc].cont).length === 4).length;
     ok(same / run.length > 0.85, `${band}: options come from the flag's own continent (${same} of ${run.length})`);
   }
+  { const six = makeRun('six', '11-14', 6); ok(six.every((x) => new Set(x.opts).size === 6 && x.opts.filter((o) => o === x.cc).length === 1 && !x.opts.some((o) => o !== x.cc && twin(o, x.cc))), 'Hard offers six names under the same rules'); }
   /* a whole minute on a fake clock: right answers count, a wrong one holds then moves on, time ends it */
   let t = 0; setClock(() => t);
   const ctx = { band: '8-10', ui: {}, data: {}, save() {}, render() {}, sfx: { good() {}, bad() {}, click() {} }, tick() {} };

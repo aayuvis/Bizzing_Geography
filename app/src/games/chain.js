@@ -6,10 +6,11 @@
    how close the child's chain comes to it (★★★ shortest, ★★ one longer, ★ any other).
    A wrong tap is held and explained ("Peru and Chile do not touch") — it costs nothing. */
 import { GAME_META } from './meta.js';
-import { QUIZ, byCc, capOf } from '../geo.js';
-import { worldSVG, viewFor } from '../map.js';
-import { seeded, shuffle, dayKey } from '../rand.js';
-import { readBtn, ico, titleCard, finishCard, hud, esc, todaySeed, todayStart, keepToday } from './kit.js';
+import { QUIZ, byCc } from '../geo.js';
+import { worldSVG, worldPath, viewFor } from '../map.js';
+import { seeded, shuffle } from '../rand.js';
+import { ico, esc, todaySeed, keepToday } from './kit.js';
+import { LEVELS, LV_BAND, levelOf, keepRound, starsOf, starRow, collect, fresh, frame, progress, pill, prompt, zoom, sheet, title, end, onward, howAct } from './stage.js';
 
 export const TOOL = GAME_META.chain;
 const ROUND = 5;
@@ -38,80 +39,90 @@ export function makePuzzle(r, band) {
   }
   return null;
 }
-function newRound(ctx, daily) {
+function newRound(ctx, daily, lv) {
   const r = seeded(daily ? todaySeed('chain') : 'chain' + Date.now());
   const n = daily ? 1 : ROUND, list = [];
-  while (list.length < n) { const p = makePuzzle(r, daily ? '8-10' : ctx.band); if (p && !list.some((x) => x.a === p.a && x.b === p.b)) list.push(p); }
-  ctx.ui.g = { list, i: 0, chain: [list[0].a], done: [], msg: '', daily, hint: false };
+  while (list.length < n) { const p = makePuzzle(r, LV_BAND[lv]); if (p && !list.some((x) => x.a === p.a && x.b === p.b)) list.push(p); }
+  ctx.ui.g = { list, i: 0, chain: [list[0].a], done: [], msg: '', bad: null, daily, lv, hint: false };
 }
 const name = (cc) => (byCc[cc] || {}).name || cc;
 const starsFor = (steps, best) => (steps <= best ? 3 : steps === best + 1 ? 2 : 1);
 function bboxOf(ccs) {
-  const pts = ccs.map((c) => byCc[c].capAt[0]);
+  const pts = ccs.map((c) => byCc[c].at);
   let w = Math.min(...pts.map((p) => p[1])), e = Math.max(...pts.map((p) => p[1])), s = Math.min(...pts.map((p) => p[0])), n = Math.max(...pts.map((p) => p[0]));
   const padLng = Math.max(12, (e - w) * 0.5), padLat = Math.max(9, (n - s) * 0.5);
   return [w - padLng, s - padLat, e + padLng, n + padLat];
 }
 
+const flag = (cc) => `<img src="flags/${cc.toLowerCase()}.svg" alt="" width="44" height="33">`;
+/* the way walked, as stepping stones: one for every step of the shortest chain, so how much is left can be seen;
+   a longer way simply adds stones */
+function stones(P, g, solved) {
+  const n = Math.max(P.best + 1, g.chain.length + (solved ? 0 : 1)), out = [];
+  for (let i = 0; i < n; i++) {
+    const cc = g.chain[i], last = i === n - 1;
+    if (cc) out.push(`<li class="on${i === 0 ? ' start' : ''}${cc === P.b ? ' goal' : ''}${i > P.best ? ' over' : ''}${i === g.chain.length - 1 ? fresh(g, 's' + g.i + '.' + i + cc, 'pop') + ' now' : ''}">${flag(cc)}<span>${esc(name(cc))}</span></li>`);
+    else out.push(`<li class="${last ? 'goal wait' : 'wait'}">${last ? `${flag(P.b)}<span>${esc(name(P.b))}</span>` : '<b></b>'}</li>`);
+  }
+  return `<ol class="gx-stones gm-chain" aria-label="Your chain" data-end="1">${out.join('')}</ol>`;
+}
+const legs = (ccs, cls) => ccs.slice(1).map((c, i) => `<path class="gx-leg ${cls}" d="${worldPath({ type: 'LineString', coordinates: [ccs[i], c].map((x) => [byCc[x].at[1], byCc[x].at[0]]) })}"/>`).join('');
+
 export function view(ctx) {
-  const g = ctx.ui.g, d = ctx.data;
-  if (!g) return titleCard(TOOL, {
-    how: ['You start in one country. Your goal is another.', 'Tap a country that shares a <b>land border</b> with the last one in your chain.', 'Reach the goal in as few steps as you can — ★★★ for the shortest chain.'],
-    starts: [['chain|start', `Play ${ROUND} chains`], todayStart('chain', d)],
-    best: d.best ? `Best round: ${d.best} of ${ROUND * 3} stars · ${d.plays || 0} played` : '',
+  const g = ctx.ui.g;
+  if (!g) return title('chain', ctx, {
+    promise: 'Cross the world one land border at a time.',
+    levels: ['2 or 3 steps', '3 to 5 steps', '4 to 7 steps'], fmt: (x) => `${x} of 3 stars`,
+    how: ['You start in one country and must reach another.', 'Tap a country that shares a <b>land border</b> with the one you are in.', 'Every stepping stone is a step. Fill only the stones you were given and it is ★★★.'],
   });
   if (g.over) {
-    const tot = g.done.reduce((a, x) => a + x.stars, 0);
-    return finishCard({ kicker: g.daily ? 'Today’s round' : 'Chains complete', count: tot, title: `of ${g.list.length * 3} stars`,
-      lines: [g.done.map((x, j) => `<b>${esc(name(g.list[j].a))} → ${esc(name(g.list[j].b))}</b>: you took ${x.steps}, the shortest is ${g.list[j].best} — ${g.list[j].path.map(name).map(esc).join(' → ')}`).join('<br>'),
-        'You practised: which countries touch, and finding a way across a continent.'],
-      again: ['chain|start', 'Play again'], home: 'chain|home' });
+    const tot = g.done.reduce((a, x) => a + x.stars, 0), on = onward('chain', g.lv, g.won.stars, g.daily);
+    return end('chain', ctx, { score: tot, of: `of ${g.list.length * 3} stars`, kicker: g.daily ? 'Today’s round' : LEVELS[g.lv], won: g.won, ...on,
+      body: `<ul class="gx-rows">${g.done.map((x, j) => { const P = g.list[j]; return `<li>${flag(P.a)}<span><b>${esc(name(P.a))} to ${esc(name(P.b))}</b><i>${x.steps === P.best ? `the shortest way, ${x.steps} steps` : `you took ${x.steps} · shortest is ${P.best}: ${P.path.map(name).map(esc).join(', ')}`}</i></span>${starRow(x.stars)}</li>`; }).join('')}</ul>` });
   }
   const P = g.list[g.i], last = g.chain[g.chain.length - 1], steps = g.chain.length - 1, solved = last === P.b;
-  const fill = {}; for (const c of g.chain) fill[c] = 'pick'; fill[P.a] = 'start'; fill[P.b] = solved ? 'ok' : 'goal';
-  const view = viewFor(bboxOf([P.a, P.b, ...g.chain]));
-  return `${hud([`Chain ${g.i + 1} of ${g.list.length}`, `Steps: <b>${steps}</b>`, solved ? '' : 'Shortest possible: ' + P.best])}
-    <div class="gm-prompt"><p class="long-q" id="gm-q">From <b class="c-start">${esc(name(P.a))}</b> to <b class="c-goal">${esc(name(P.b))}</b>. ${solved ? '' : `You are in <b>${esc(name(last))}</b>.`}</p>
-      ${readBtn('#gm-q')}</div>
-    ${worldSVG({ key: 'chain' + g.i, tap: !solved, fill, view, label: `Neighbour Chain: from ${name(P.a)} to ${name(P.b)}` })}
-    <ol class="gm-chain" aria-label="Your chain">${g.chain.map((c, j) => `<li class="${j === 0 ? 'start' : c === P.b ? 'goal' : ''}">${esc(name(c))}</li>`).join('')}</ol>
-    ${g.msg ? `<p class="fb bad" role="status">${g.msg}</p>` : ''}
-    ${solved ? `<div class="card gm-res"><p class="fb good">${'★'.repeat(starsFor(steps, P.best))} You reached ${esc(name(P.b))} in ${steps} ${steps === 1 ? 'step' : 'steps'}${steps <= P.best ? ' — the shortest chain there is!' : `. The shortest is ${P.best}: ${P.path.map(name).map(esc).join(' → ')}.`}</p>
-        <button class="btn primary big" data-act="lib" data-arg="chain|next">${g.i + 1 < g.list.length ? 'Next chain' : 'See your stars'} <kbd>Enter</kbd></button></div>`
-      : `<div class="row gap wrap center gm-ctl">
-        <button class="btn" data-act="lib" data-arg="chain|undo" ${g.chain.length > 1 ? '' : 'disabled'}>${ico('back')} Undo <kbd>U</kbd></button>
-        <button class="btn" data-act="lib" data-arg="chain|hint" ${g.hint ? 'disabled' : ''}>${ico('hint')} ${esc(name(last))}’s neighbours <kbd>H</kbd></button>
-        <button class="btn ghost" data-act="mapZoom" data-arg="chain${g.i}|home" aria-label="Whole puzzle">⟲</button></div>
-        ${g.hint ? `<div class="choice-row gm-nb" role="group" aria-label="${esc(name(last))} touches">${NB[last].map((c, j) => `<button class="btn opt" data-act="lib" data-arg="chain|step|${c}">${esc(name(c))}${j < 9 ? ` <kbd>${j + 1}</kbd>` : ''}</button>`).join('')}</div>` : ''}`}`;
+  const fill = {}; for (const c of g.chain) fill[c] = 'pick'; fill[last] = 'now'; fill[P.a] = last === P.a ? 'now' : 'start'; fill[P.b] = solved ? 'ok' : 'goal';
+  if (g.bad) fill[g.bad] = 'bad';
+  if (g.hint && !solved) for (const c of NB[last]) if (!fill[c]) fill[c] = 'can';
+  const view = viewFor(bboxOf([P.a, P.b, ...P.path]));
+  const st = solved ? starsFor(steps, P.best) : 0, better = solved && steps > P.best;
+  return frame('chain', { cls: solved ? 'is-right' : '',
+    top: `${progress(g.list.map((_, j) => (g.done[j] ? 'r' : j === g.i ? 'n' : '')), `Chain ${g.i + 1} of ${g.list.length}`)}${pill(`<b>${steps}</b> of ${P.best}`, `${steps} steps taken. The shortest chain is ${P.best}`)}`,
+    ask: prompt(solved ? `You made it to <b class="c-goal">${esc(name(P.b))}</b>` : g.msg ? `<span class="gx-no">${g.msg}</span>` : `You are in <b class="c-start">${esc(name(last))}</b> Get to <b class="c-goal">${esc(name(P.b))}</b>`, g.msg ? 'shake' : ''),
+    board: `${worldSVG({ key: 'chain' + g.i, tap: !solved, fill, view, pins: [{ at: byCc[P.b].at, cls: solved ? 'good' : 'gx-flagpin', r: 7, label: name(P.b) }, { at: byCc[last].at, cls: 'gx-me', r: 7, label: solved ? '' : name(last) }], extra: legs(g.chain, 'mine') + (better ? legs(P.path, 'best') : ''), label: `Neighbour Chain: from ${name(P.a)} to ${name(P.b)}` })}${zoom('chain' + g.i)}`,
+    foot: `${stones(P, g, solved)}${solved ? '' : `<div class="gx-tools"><button class="gx-tool" data-act="lib" data-arg="chain|undo" ${g.chain.length > 1 ? '' : 'disabled'}>${ico('back')} Undo <kbd>U</kbd></button><button class="gx-tool${g.hint ? ' on' : ''}" data-act="lib" data-arg="chain|hint" ${g.hint ? 'disabled' : ''}>${ico('hint')} Who touches ${esc(name(last))}? <kbd>H</kbd></button></div>
+      ${g.hint ? `<div class="gx-names gm-nb" role="group" aria-label="${esc(name(last))} touches">${NB[last].map((c, j) => `<button class="gx-name-b opt" data-act="lib" data-arg="chain|step|${c}">${flag(c)}${esc(name(c))}${j < 9 ? ` <kbd>${j + 1}</kbd>` : ''}</button>`).join('')}</div>` : ''}`}`,
+    sheet: solved ? sheet({ ok: true, title: st === 3 ? 'The shortest way there is!' : `You made it in ${steps}`, extra: starRow(st, 'big'), body: better ? `The gold line does it in ${P.best}: ${P.path.map(name).map(esc).join(', ')}.` : '', next: 'chain|next', label: g.i + 1 < g.list.length ? 'Next chain' : 'See your stars' }) : '' });
 }
 
 export function act(name_, arg, ctx) {
   const g = ctx.ui.g;
-  if (name_ === 'start') { newRound(ctx, false); ctx.sfx.click(); }
-  else if (name_ === 'daily') newRound(ctx, true);
+  if (name_ === 'start') { newRound(ctx, false, levelOf(arg, ctx)); ctx.sfx.click(); }
+  else if (name_ === 'daily') newRound(ctx, true, 1);
   else if (name_ === 'home') ctx.ui.g = null;
+  else if (name_ === 'how') howAct(ctx);
   else if (!g || g.over) return;
   else if (name_ === 'tap') { const t = JSON.parse(arg); if (t.cc) act('step', t.cc, ctx); }
   else if (name_ === 'step') {
     const P = g.list[g.i], last = g.chain[g.chain.length - 1];
     if (last === P.b) return;
     if (arg === last) return;
-    if (!NB[last].includes(arg)) { g.msg = Q.has(arg) ? `${esc(name(arg))} does not share a land border with ${esc(name(last))}. Try a country that touches it.` : 'That is not one of the 195 countries. Try one that touches the last in your chain.'; ctx.sfx.bad(); return; }
-    g.msg = ''; g.chain.push(arg); g.hint = false; ctx.sfx.click();
+    if (!NB[last].includes(arg)) { g.bad = Q.has(arg) ? arg : null; g.msg = Q.has(arg) ? `${esc(name(arg))} does not touch ${esc(name(last))}.` : 'That is not one of the 195 countries.'; ctx.sfx.bad(); return; }
+    g.msg = ''; g.bad = null; g.chain.push(arg); g.hint = false; ctx.sfx.click();
     if (arg === P.b) {
       const steps = g.chain.length - 1, stars = starsFor(steps, P.best);
-      g.done[g.i] = { steps, stars }; ctx.tick(stars === 3); ctx.sfx.good(); if (stars === 3) ctx.confetti(20);
+      g.done[g.i] = { steps, stars }; collect(ctx.data, g, ...g.chain); ctx.tick(stars === 3); ctx.sfx.good(); if (stars === 3) ctx.confetti(26);
     }
-  } else if (name_ === 'undo' && g.chain.length > 1 && g.chain[g.chain.length - 1] !== g.list[g.i].b) { g.chain.pop(); g.msg = ''; }
+  } else if (name_ === 'undo' && g.chain.length > 1 && g.chain[g.chain.length - 1] !== g.list[g.i].b) { g.chain.pop(); g.msg = ''; g.bad = null; g.hint = false; ctx.sfx.click(); }
   else if (name_ === 'hint') g.hint = true;
   else if (name_ === 'next' && g.done[g.i]) {
-    g.i++; g.hint = false; g.msg = '';
+    g.i++; g.hint = false; g.msg = ''; g.bad = null;
     if (g.i >= g.list.length) {
       g.over = true; const d = ctx.data, tot = g.done.reduce((a, x) => a + x.stars, 0);
       d.plays = (d.plays || 0) + 1;
-      if (g.daily) keepToday(d, tot); else if (tot > (d.best || 0)) d.best = tot;
+      if (g.daily) { keepToday(d, tot); g.won = { stars: starsOf(tot / 3) }; } else g.won = keepRound(d, g.lv, tot, g.list.length * 3);
       d.perfect = (d.perfect || 0) + g.done.filter((x) => x.stars === 3).length;
-      if (ctx.session) ctx.session(); if (ctx.earn) ctx.earn('stop'); ctx.save();
+      if (ctx.sfx.finish) ctx.sfx.finish(); if (ctx.session) ctx.session(); if (ctx.earn) ctx.earn('stop'); ctx.save();
     } else g.chain = [g.list[g.i].a];
   }
 }

@@ -14,6 +14,7 @@ import { geoArea, geoGraticule10, geoCircle } from 'd3-geo';
 import { haversine, fmtKm } from '../geo.js';
 import { shelly } from '../mascot.js';
 import { esc, ico, readBtn } from './kit.js';
+import { title, end, howAct } from './stage.js';
 import { shipVars } from '../rewards.js';
 import { OCEANS, windAt } from './tw-engine.js';
 import * as V from './tw-voyage.js';
@@ -342,30 +343,28 @@ function beatPop(id) {
 export function view(ctx) {
   const S = S_(ctx), ui = ctx.ui, d = ctx.data;
   if (!S || ui.title) {
-    return `<div class="gm-title card tw-title">
-      <div class="gm-art" style="background-image:url(art/${TOOL.art}.webp)"><span class="gm-glyph" aria-hidden="true">${ico('ship')}</span></div>
-      <div class="gm-body"><h2>${esc(TOOL.name)}: The Long Voyage</h2>
-        <ol class="gm-how" id="gm-how"><li><b>1</b><span>Mumbai, 1800. Shelby has one small boat, a bosun, a stowaway — and Shelly. Sixty lights on the Lantern Road are dark.</span></li>
-          <li><b>2</b><span>Go ashore: buy what a port grows, sell it where the climate cannot grow it. A dark port you sell to is <b>lit</b>. See the sights, sign assignments.</span></li>
-          <li><b>3</b><span>Meet the sea: winds and monsoons, cyclones, great waves, ice, fog — and the Grey Gulls in the dark water. Choose well; the crew always comes home.</span></li>
-          <li><b>4</b><span>Grow: inventions for your ships, Keeper’s Gifts for Shelly, ten expeditions, ten ships — across a century, from sail to steam to the canals.</span></li></ol>
-        ${readBtn('#gm-how', 'Read how to play')}
+    const on = S && !S.won;
+    return title('tradewinds', ctx, {
+      promise: 'The Long Voyage. Mumbai, 1800: one small boat, and sixty dark ports to light.', daily: false, map: false,
+      how: ['Shelby has a boat, a bosun, a stowaway — and Shelly. Sixty lights on the Lantern Road are dark.',
+        'Buy what a port grows and sell it where the climate cannot grow it. A dark port you sell to is <b>lit</b>.',
+        'Meet the sea: monsoons, cyclones, great waves, ice, fog, and the Grey Gulls in dark water. The crew always comes home.',
+        'Grow across a century: inventions, Keeper’s Gifts, ten ships, ten expeditions.'],
+      extra: `${on ? `<button class="gx-lv l0 own" ${L('resume')}><span><b>Carry on</b><i>${MONTHS[S.month]} ${S.year} · ${V.litCount(S)} of ${PORTS.length} lit</i></span>${ico('ship')}</button>` : ''}
+        <button class="gx-lv l1${on ? '' : ' own'}" ${L('new')}><span><b>${on ? 'Begin again' : 'Begin the voyage'}</b><i>from Mumbai, 1800${on ? ' · this voyage is given up' : ''}</i></span>${ico('anchor')}</button>
         <ul class="tw-ages" aria-label="Four ages to sail through">${ERAS.map((e) => `<li><img src="art/game-tw-era-${e.id}.webp" alt=""><b>${esc(e.name.replace(/^The /, ''))}</b><small>${e.year}</small></li>`).join('')}</ul>
-        ${S && !S.won ? `<div class="row gap wrap gm-starts"><button class="btn big primary" ${L('resume')}>${ico('ship')} Carry on — ${MONTHS[S.month]} ${S.year}, ${V.litCount(S)} of ${PORTS.length} lit</button></div><p class="muted small">Or begin again:</p>` : ''}
-        <div class="row gap wrap gm-starts"><button class="btn big${S && !S.won ? '' : ' primary'}" ${L('new')}>Begin the voyage from Mumbai</button></div>
-        ${d.best ? `<p class="muted small">Your best voyage: ${esc(d.best)}.</p>` : ''}
+        ${d.best ? `<p class="gx-note">Your best voyage: ${esc(d.best)}.</p>` : ''}
         <details class="src"><summary>How this game is made — and where it simplifies</summary>
           <p class="small">The sea lanes were measured from this app’s own map. Winds, storms, ice and fog are simplified to bands of latitude, boxes of sea and months; each port trades one cargo for its climate band; a turn is a month, and when a new age opens the calendar jumps to the year it really began. Which ports have shipyards is a game simplification. The story’s people, its two crowns, Saltreach and the Grey Gulls are invented; the places, the ages and every Ship’s Log card are real, with their sources below.</p>
           <ul>${[...PORT_SRC, ...STRAITS_SRC, ...ERAS_SRC, ...WIND_SRC, ...LOG_SRC].map((s) => `<li>${esc(s)}</li>`).join('')}</ul></details>
         ${TRADEWINDS_NEEDS_REVIEW ? '<p class="t-review">✎ Awaiting a second reader: the winds, seasons, dates and Ship’s Log are checked against the sources, but not yet by a second person.</p>' : ''}
-      </div></div>`;
+`,
+    });
   }
   if (S.won && !ui.stay) {
-    return `<div class="card end-card gm-end tw-end">${shelly('cheer', 120)}<p class="kicker">Sixty lights · the Long Light</p>
-      <h2>Captain of the Fleet</h2>
-      <p>Every port lit, all ten expeditions sealed, every invention fitted, ten ships — from ${ERAS[0].year} to ${S.year}.</p>
-      <p>${S.stats.voyages} voyages · ${fmtKm(S.stats.km)} sailed · ${S.stats.dangers} dangers met well · ${Object.keys(S.logs).length} Ship’s Log cards.</p>
-      <div class="row gap center"><button class="btn primary big" ${L('title')}>Sail again</button><button class="btn big" ${L('stay')}>Look at my world</button></div></div>`;
+    return end('tradewinds', ctx, { kicker: 'The Long Light', score: 60, of: 'lights lit. Captain of the Fleet!', map: false, again: ['tradewinds|title', 'Sail again'], next: ['tradewinds|stay', 'Look at my world'],
+      lines: [`Every port lit, all ten expeditions sealed, every invention fitted, ten ships — from ${ERAS[0].year} to ${S.year}.`,
+        `${S.stats.voyages} voyages · ${fmtKm(S.stats.km)} sailed · ${S.stats.dangers} dangers met well · ${Object.keys(S.logs).length} Ship’s Log cards.`] });
   }
   const E = ERAS[S.era], nx = ERAS[S.era + 1], K = markScale(), vb = phoneView(S, ui), Ly = layers(S, ui, K, vb), lit = V.litCount(S), rk = V.rankOf(S);
   const toNext = nx ? Math.min(100, Math.round(((S.goodwill - E.need) / (nx.need - E.need)) * 100)) : 100;
@@ -375,8 +374,8 @@ export function view(ctx) {
   const pop = S.pending.length ? dangerPop(S) : beat ? beatPop(beat) : ui.eraShow != null ? `<div class="tw-pop" role="dialog" aria-label="${esc(ERAS[ui.eraShow].name)}"><div class="tw-pop-card"><div class="tw-pop-art" style="background-image:url(art/game-tw-era-${ERAS[ui.eraShow].id}.webp)"></div>
       <div class="tw-pop-body"><p class="kicker">A new age · ${ERAS[ui.eraShow].year}</p><h2>${esc(ERAS[ui.eraShow].name)}</h2><p id="tw-pop-t">${esc(ERAS[ui.eraShow].card)}</p>
       <div class="row gap wrap">${readBtn('#tw-pop-t')}<button class="btn primary big" ${L('eraok')}>Sail on ${ico('next')} <kbd>Enter</kbd></button></div></div></div></div>` : '';
-  return `<div class="tw tw-e-${E.id}">
-    <div class="tw-bar">
+  return `<div class="gx gx-tw" data-g="tradewinds"><div class="tw tw-e-${E.id}">
+    <div class="tw-bar"><button class="gx-x" data-act="gameX" aria-label="Close">${ico('close')}</button>
       <div class="tw-when"><span class="tw-m">${MONTHS[S.month]}</span><span class="tw-y">${S.year}</span></div>
       <div class="tw-era"><img src="art/game-tw-era-${E.id}.webp" alt=""><div><b>${esc(E.name)}</b>
         <span class="tw-meter" title="Goodwill: from lighting ports, trading, jobs and helping" role="img" aria-label="Goodwill ${S.goodwill}${nx ? ` of ${nx.need} for ${esc(nx.name)}` : ''}"><i style="width:${toNext}%"></i></span>
@@ -394,7 +393,7 @@ export function view(ctx) {
         <div class="seg tw-tabs" role="tablist" aria-label="Trade Winds">${[['port', 'Ashore', 'anchor'], ['fleet', 'Fleet', 'ship'], ['captain', 'Captain', 'star'], ['log', 'Log', 'book']].map(([id, l, i]) => `<button role="tab" aria-selected="${tab === id}" class="${tab === id ? 'on' : ''}" ${L('tab|' + id)}>${ico(i)} ${l}</button>`).join('')}</div>
         ${tab === 'port' ? (ui.planning && ui.ship ? planCard(S, ui) : portPanel(S, ui)) : tab === 'fleet' ? fleetPanel(S, ui) : tab === 'captain' ? captainPanel(S) : logPanel(S)}
         <div class="row gap wrap tw-actions"><button class="btn ${ui.planning ? '' : 'primary '}big" ${L('next')} ${S.pending.length ? 'disabled' : ''}>Next month ${ico('next')} <kbd>N</kbd></button><button class="btn ghost" ${L('title')}>${ico('menu')} Menu</button></div>
-      </aside></div></div>`;
+      </aside></div></div></div>`;
 }
 
 /* ------------------------------------------------------------------ actions */
@@ -416,6 +415,7 @@ function take(S, ctx, from) {
 export function act(name, arg, ctx) {
   const ui = ctx.ui, d = ctx.data;
   if (name === 'new') { d.save = V.newGame('lv' + Date.now()); d.plays = (d.plays || 0) + 1; const S = d.save; Object.assign(ui, { title: false, sel: S.home, ship: 1, dest: null, plan: null, planning: false, stay: false, eraShow: null, tab: 'port', beats: [] }); take(S, ctx, 0); ctx.sfx.click(); ctx.save(); return; }
+  if (name === 'how') { howAct(ctx); return; }
   if (name === 'resume') { ui.title = false; ui.eraShow = null; return; }
   if (name === 'title') { ui.title = true; ui.ship = null; ui.plan = null; ui.dest = null; ui.planning = false; return; }
   if (name === 'stay') { ui.stay = true; return; }

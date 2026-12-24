@@ -347,15 +347,18 @@ export const FOOT = () => `Bizzing Geography · part of the Bizzing family with
     <a href="https://aayuvis.github.io/bizzingfinance/" rel="noopener">Bizzing Finance</a> and
     <a href="https://aayuvis.github.io/Bizzing-Maths/" rel="noopener">Bizzing Maths</a>
     · No ads, no tracking, no accounts. ${GKEY && R.h.parent.streetview ? 'Where on Earth?’s real photos load from Google Street View (a grown-up can switch them off); nothing about your child is sent.' : 'Nothing leaves this device.'} Maps: Natural Earth (India’s depiction). Music composed in code for Bizzing. <a href="#/privacy">Privacy</a>`;
-export function shell(body, { home = false } = {}) {
+export function shell(body, { home = false, stage = false } = {}) {
   const h = R.h, k = kid(h), run = inGame();
   const pre = `${R.demo ? '<div class="demo-bar" role="note"><b>Sample explorer</b> — a few weeks of made-up progress to look round. Nothing here is saved. <a href="./">Leave the sample</a></div>' : ''}
   ${R.fromHive && !run ? `<a class="hive-chip" href="${HIVE}">← back to my day</a>` : ''}
   ${h.parent.tester ? '<div class="tester" role="note">TESTER MODE — every stop is open. Nothing about the child changes. <button data-act="testerOff">Turn off</button></div>' : ''}`;
+  /* a medal won in the middle of a game waits for the round to end */
   const overlays = `${k && R.ui.menu ? whoMenu(k) : ''}
   ${k && R.ui.sheet === 'wallet' ? walletSheet(k) : ''}
-  ${k && R.ui.firstPop ? firstPop(k) : k && (R.ui.medalPop || []).length ? medalPop(R.ui.medalPop[0]) : ''}
+  ${k && R.ui.firstPop ? firstPop(k) : k && (R.ui.medalPop || []).length && !(stage && run) ? medalPop(R.ui.medalPop[0]) : ''}
   ${k && R.ui.deck && !R.ui.firstPop && !(R.ui.medalPop || []).length ? deck(k) : ''}`;
+  /* a game owns the window in both layouts (games/stage.js): its own way out, no bars and no footer round it */
+  if (stage) return `<a class="skip" href="#main">Skip to the content</a><div class="gx-host" data-look="${dark() ? 'dusk' : 'light'}">${pre}<main id="main">${body}</main></div>${overlays}`;
   /* the five-tab layout (simple.js) draws its own frame round the same screens */
   if (simpleOn()) return `<a class="skip" href="#main">Skip to the content</a>${simpleShell(body, pre)}${overlays}`;
   const due = k ? missDue(k).length : 0;
@@ -379,6 +382,6 @@ export function shell(body, { home = false } = {}) {
   ${out}
   ${k && R.ui.menu ? whoMenu(k) : ''}
   ${k && R.ui.sheet === 'wallet' ? walletSheet(k) : ''}
-  ${k && R.ui.firstPop ? firstPop(k) : k && (R.ui.medalPop || []).length ? medalPop(R.ui.medalPop[0]) : ''}
+  ${k && R.ui.firstPop ? firstPop(k) : k && (R.ui.medalPop || []).length && !(stage && run) ? medalPop(R.ui.medalPop[0]) : ''}
   ${k && R.ui.deck && !R.ui.firstPop && !(R.ui.medalPop || []).length ? deck(k) : ''}`;
 }

@@ -127,7 +127,7 @@ import { dayKey } from '../src/rand.js';
   const mk = () => ({ band: '11-14', kid: { band: '11-14', lib: {} }, ui: {}, data: {}, save() {}, render() {}, toast() {}, sfx: { good() {}, bad() {}, click() {}, level() {} }, confetti() {}, say() {}, tick() {} });
   for (const id of ['chain', 'compass', 'bigger', 'shape', 'sunclock', 'flagsprint']) {
     const t = tools[id], a = mk(), b = mk();
-    ok(K.todayStart(id, a.data)[0] === `${id}|daily` && /Today’s round/.test(t.view(a)), `${id}: the title card has a “Today’s round” button`);
+    ok(new RegExp(`data-arg="${id}\\|daily"`).test(t.view(a)) && /Today’s round/.test(t.view(a)), `${id}: the title card has a “Today’s round” button`);
     t.act('daily', '', a); t.act('daily', '', b);
     const strip = (g) => JSON.stringify(g, (k, v) => (k === 't0' ? undefined : v));
     ok(a.ui.g && strip(a.ui.g) === strip(b.ui.g), `${id}: today's round is the same puzzle on two devices`);

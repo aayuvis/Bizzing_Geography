@@ -22,6 +22,7 @@ import { shuffle, rnd } from './rand.js';
 import { storyById } from './data/stories.js';
 import * as V from './views.js';
 import { toolById, SHELF, loadTool, GAMES, GAME_IDS, metaOf } from './library/index.js';
+import { gameTile } from './games/tile.js';
 import { bindMaps, restoreMaps, zoomMap, resetMap } from './mapui.js';
 import { shapeName, project, regionsReady } from './map.js';
 import { regionsOf } from './library/states.js';
@@ -82,7 +83,7 @@ function libCtx(id) {
     tick: (right) => { tick(k, right, right ? xpFor(k, id) : 0); if (right) earn('right'); save(); },
     known: () => bonus(k, 'known'),             // a capital or flag just became known (two different days)
     earn: (why) => earn(why),
-    session: () => session(k),
+    session: () => session(k), fire: (name, arg) => fire('lib', `${id}|${name}|${arg}`),
     startRun: (title, items, extra = {}) => startRun('lib', title, items, { ...extra, lib: id }),
     go: (nav, arg) => go(nav, arg), openStop: (sid) => fire('openStop', sid),
   };
@@ -206,13 +207,8 @@ function screen() {
 /* the Play tab: the flagship as a big painted card, then every game */
 const isTool = () => R.ui.nav === 'lib' || R.ui.nav === 'game';
 const playView = () => {
-  const k = kid(R.h), best = (id) => { const d = (k.lib || {})[id] || {}; return d.best != null ? `Best: ${typeof d.best === 'number' ? d.best.toLocaleString('en-US') : d.best}` : d.plays ? `${d.plays} played` : 'New'; };
-  const [flag, ...rest] = GAMES;
-  return `<section class="play-page">${V.pageHead('Play')}
-    <button class="card play-hero" data-act="openGame" data-arg="${flag.id}"><span class="play-hero-art" style="background-image:url(art/${flag.art}.webp)"></span>
-      <span class="play-hero-t"><span class="kicker">The big game</span><b>${gi(flag.glyph)} ${V.esc(flag.name)}</b><span>${V.esc(flag.blurb)}</span><span class="chip">${best(flag.id)}</span></span></button>
-    <div class="play-grid">${rest.map((g) => `<button class="card play-card" data-act="openGame" data-arg="${g.id}"><span class="play-art" style="background-image:url(art/${g.art}.webp)"><span class="play-g" aria-hidden="true">${gi(g.glyph)}</span></span>
-      <span class="play-t"><b>${V.esc(g.name)}</b><span>${V.esc(g.blurb)}</span><i class="chip">${best(g.id)}</i></span></button>`).join('')}</div></section>`;
+  const k = kid(R.h);
+  return `<section class="play-page">${V.pageHead('Play')}<div class="gt-grid">${GAMES.map((g, i) => gameTile(g, (k.lib || {})[g.id], V.esc, i ? 'play-card' : 'play-hero')).join('')}</div></section>`;
 };
 /* My Feed (§6a): the index loads with the route, never on the first screen; a card's words load in
    its road's group (data/feed/g-L<n>.js, g-any.js), and only the groups today's session uses */
@@ -260,8 +256,8 @@ on('openGame', (id) => go('game', id));
 function toolView(tool) {
   let body;
   try { body = tool.view(libCtx(tool.TOOL.id)); } catch (e) { console.error(e); body = oops('Something went wrong in this tool. It is not your fault — try it again.', `<button class="btn primary" data-act="openTool" data-arg="${tool.TOOL.id}">Try again</button>`); }
-  const game = GAME_IDS.has(tool.TOOL.id);
-  return `<section class="tool-page tool-${tool.TOOL.id}${game ? ' game-page' : ''}">${V.pageHead(`${gi(tool.TOOL.glyph)} ${tool.TOOL.name}`, '', game ? V.back('nav', 'Play', 'play') : V.back('nav', 'Library', 'library'))}${body}</section>`;
+  if (GAME_IDS.has(tool.TOOL.id)) return `<section class="tool-page game-page tool-${tool.TOOL.id}">${body}</section>`;
+  return `<section class="tool-page tool-${tool.TOOL.id}">${V.pageHead(`${gi(tool.TOOL.glyph)} ${tool.TOOL.name}`, '', V.back('nav', 'Library', 'library'))}${body}</section>`;
 }
 
 let focusId = null, woPic = {}, autoReadAt = '', lastLoopTheme = null, lastStingWorld = null;
@@ -290,7 +286,9 @@ function render() {
   lastStingWorld = nav === 'world' || nav === 'stop' || nav === 'story' ? (nav === 'world' ? R.ui.arg : lastStingWorld) : null;
   if (R.ui.coinToast) { const c = R.ui.coinToast; R.ui.coinToast = 0; setTimeout(() => toast(`+${c} Bizzing ${c === 1 ? 'coin' : 'coins'}`), 0); }
   syncScene(th, R.ui.nav === 'run' || Store.loadDevice('still', false) || Store.loadDevice('motion', false));   // a quiz run gets a still, faded scene
-  root.innerHTML = C.shell(screen(), { home: R.ui.nav === 'home' && !!kid(R.h) });
+  const stage = isTool() && GAME_IDS.has(R.ui.arg) && !!toolById[R.ui.arg];
+  html.classList.toggle('gx-on', stage);
+  root.innerHTML = C.shell(screen(), { home: R.ui.nav === 'home' && !!kid(R.h), stage });
   starsToIcons(root);
   restoreMaps(root);
   root.querySelectorAll('.wo-view').forEach((v) => {   // a new picture starts in the middle; a re-render keeps where the child looked
@@ -305,6 +303,9 @@ function render() {
   if (af) af.focus({ preventScroll: true });
   else if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (caret != null && el.setSelectionRange) try { el.setSelectionRange(caret, caret); } catch (_) {} } }
   document.title = 'Bizzing Geography';
+  if (stage && toolById[R.ui.arg].mount) toolById[R.ui.arg].mount(root, libCtx(R.ui.arg));   // a game's own drawing (the globe) goes back in
+  if (stage) fitPins();
+  root.querySelectorAll('[data-end]').forEach((el) => { el.scrollLeft = el.scrollWidth; });
   /* a score counts up to itself (F3) */
   root.querySelectorAll('[data-count]').forEach((el) => {
     const to = +el.dataset.count; if (matchMedia('(prefers-reduced-motion: reduce)').matches || !to) return;
@@ -317,6 +318,11 @@ function render() {
   if (rr && !rr.over && !rr.fb && kr && V.autoRead(kr) && R.sound && autoReadAt !== rr.items.length + ':' + rr.i + rr.title) { autoReadAt = rr.items.length + ':' + rr.i + rr.title; setTimeout(() => readOut('#q-text, .choice-row'), 250); }
 }
 R.render = render;
+/* on a game's stage a map is as big as the window allows, so its pins and names are sized back to the screen's own pixels */
+function fitPins() {
+  root.querySelectorAll('.gx:not(.gx-tw) .gmap svg').forEach((svg) => { const v = svg.viewBox.baseVal, r = svg.getBoundingClientRect(); if (r.width && v.width) svg.style.setProperty('--lab', (1000 / (Math.min(r.width / v.width, r.height / v.height) * v.width)).toFixed(3)); });
+}
+addEventListener('resize', () => { if (document.documentElement.classList.contains('gx-on')) fitPins(); });
 /* ★ is drawn as the family's star icon wherever it sits in a control or heading — some
    systems paint the character as a coloured emoji (§9: no emoji in controls) */
 const STAR = '<svg class="ico st" viewBox="0 0 24 24" aria-hidden="true"><path class="d" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8-4.3-4.1 5.9-.9z"/></svg>';
@@ -449,6 +455,12 @@ on('nav', (a) => go(a || 'home'));
 on('to', (a) => { const [n, x] = String(a).split('|'); go(n, x || null); });
 on('continue', () => doContinue());
 on('simpleBack', () => { R.run = null; go(R.ui.sTab || 'home'); });
+/* a game's one way out: from a round to the game's first page, from there to where the games are */
+on('gameX', () => {
+  const id = R.ui.arg, t = toolById[id], u = (R.ui.lib || {})[id] || {};
+  if (id === 'tradewinds' ? t && !u.title && (kid(R.h).lib.tradewinds || {}).save : u.g) { t.act(id === 'tradewinds' ? 'title' : 'home', '', libCtx(id)); render(); return; }
+  if (S.simpleOn()) fire('simpleBack'); else go('play');
+});
 on('coachOpen', (t) => { R.ui.coachTrap = t; go('coach'); });
 on('layout', () => { Store.saveDevice('layout', S.simpleOn() ? 'original' : 'simple'); go('home'); });
 on('openWorld', (w) => { R.ui.pick = null; go('world', w); });
@@ -834,7 +846,7 @@ root.addEventListener('change', (e) => { if (e.target.dataset.act === 'tester') 
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if ((R.ui.medalPop || []).length && (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ')) { e.preventDefault(); fire('medalOk'); return; }
+  if (document.querySelector('.mp-veil') && (R.ui.medalPop || []).length && (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ')) { e.preventDefault(); fire('medalOk'); return; }
   if (R.ui.deck && !(R.ui.medalPop || []).length) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); fire('deckGo', e.key === 'ArrowLeft' ? '-1' : '1'); return; } if (e.key === 'Escape') { e.preventDefault(); fire('deckClose'); return; } }
   if ((R.ui.drawer || R.ui.sheet) && e.key === 'Escape') { e.preventDefault(); if (R.ui.drawer) fire('drawer'); else fire('wallet'); return; }
   if ((R.ui.drawer || R.ui.sheet) && e.key === 'Tab') {   // focus stays inside the open drawer or sheet
@@ -877,7 +889,10 @@ addEventListener('keydown', (e) => {
     if (i >= 0 && i < n) { e.preventDefault(); fire('storyPage', String(i)); }
     return;
   }
+  /* a game's first page: Enter is its dark button, wherever nothing else is chosen */
+  if (e.key === 'Enter' && document.documentElement.classList.contains('gx-on') && (e.target === document.body || e.target.id === 'main')) { const go1 = root.querySelector('.gx-title .gx-lv.own'); if (go1) { e.preventDefault(); go1.click(); return; } }
   if (isTool() && toolById[R.ui.arg] && toolById[R.ui.arg].key) {
+    if (e.key === 'Enter' && e.target.closest && e.target.closest('.gx-x,.gx-zoom,.read-btn,.gx-help')) return;   // a button that is not the answer keeps its own Enter
     if ((!typing || e.key === 'Enter' || e.key === 'Escape') && toolById[R.ui.arg].key(e, libCtx(R.ui.arg))) { e.preventDefault(); render(); }
   }
 });

@@ -8,11 +8,12 @@
    it simple the sun is over the equator (as at the equinoxes); the screen says that too. */
 import { GAME_META } from './meta.js';
 import { QUIZ, byCc, capOf } from '../geo.js';
-import { worldSVG, worldPath } from '../map.js';
+import { worldSVG, worldPath, project } from '../map.js';
 import { geoCircle } from 'd3-geo';
 import { FAMOUS } from '../chapters/kit.js';
-import { seeded, shuffle, dayKey, pick } from '../rand.js';
-import { readBtn, ico, titleCard, finishCard, hud, esc, todaySeed, todayStart, keepToday } from './kit.js';
+import { seeded, shuffle, pick } from '../rand.js';
+import { ico, esc, todaySeed, keepToday } from './kit.js';
+import { LEVELS, LV_BAND, levelOf, keepRound, starsOf, collect, fresh, frame, progress, pill, prompt, answers, sheet, title, end, onward, howAct } from './stage.js';
 
 export const TOOL = GAME_META.sunclock;
 export const SUN_SRC = ['NOAA — “Solar time: the Earth turns 15° of longitude per hour”', 'Encyclopaedia Britannica — “equinox”, “time zone”'];
@@ -40,41 +41,45 @@ export function makeQ(r, band) {
   }
   return { k, A, target: wrap(A.at[1] + TAPS[k].off) };
 }
-function newRound(ctx, daily) {
-  const r = seeded(daily ? todaySeed('sunclock') : 'sun' + Date.now()), band = daily ? '8-10' : ctx.band;
-  ctx.ui.g = { list: Array.from({ length: daily ? 3 : ROUND }, () => makeQ(r, band)), i: 0, done: [], daily };
+function newRound(ctx, daily, lv) {
+  const r = seeded(daily ? todaySeed('sunclock') : 'sun' + Date.now()), band = LV_BAND[lv];
+  ctx.ui.g = { list: Array.from({ length: daily ? 3 : ROUND }, () => makeQ(r, band)), i: 0, done: [], daily, lv };
 }
-const prompt = (q) => q.k === 'day' ? `It is noon in <b>${esc(q.A.n)}</b>. Is it day or night in <b>${esc(q.B.n)}</b>?`
+const meridian = (lng) => worldPath({ type: 'LineString', coordinates: Array.from({ length: 35 }, (_, i) => [wrap(lng), -85 + i * 5]) });
+/* the ruler: a line for every hour of turning (15°) counted from the sun, the quarter turns heavier. It is the thinking
+   drawn, not the answer: nothing on it is labelled. Hard has no ruler. */
+const ruler = (sun, lv) => (lv === 2 ? '' : Array.from({ length: 24 }, (_, i) => `<path class="sc-hr${i % 6 ? '' : ' q'}" d="${meridian(sun + i * 15)}"/>`).join(''));
+function sunAt(sun) {
+  const [x, y] = project([0, sun]), rays = Array.from({ length: 12 }, (_, i) => `<path d="M0 -25V-32" transform="rotate(${i * 30})"/>`).join('');
+  return `<g class="pin sc-sun" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(1)"><g class="rays">${rays}</g><circle r="19"/></g>`;
+}
+const ask = (q) => q.k === 'day' ? `It is noon in <b>${esc(q.A.n)}</b>. Is it day or night in <b>${esc(q.B.n)}</b>?`
   : q.k === 'hour' ? `It is noon in <b>${esc(q.A.n)}</b>. What is the sun time in <b>${esc(q.B.n)}</b>?`
-  : `It is noon in <b>${esc(q.A.n)}</b>. Tap somewhere ${TAPS[q.k].say} ${TAPS[q.k].glyph}`;
+  : `It is noon in <b>${esc(q.A.n)}</b>. Tap a place where ${TAPS[q.k].say}.`;
 
 export function view(ctx) {
-  const g = ctx.ui.g, d = ctx.data;
-  if (!g) return titleCard(TOOL, {
-    how: ['The Earth turns once a day — <b>15° of longitude every hour</b>.', 'It is noon where the sun is overhead. 90° west it is sunrise, 90° east sunset, 180° away midnight.', 'Answer from the longitudes. Then watch where night falls.'],
-    starts: [['sunclock|start', `Play ${ROUND}`], todayStart('sunclock', d)],
-    best: d.best ? `Best round: ${d.best} of ${ROUND} · ${d.plays || 0} played` : '',
-    note: 'This is SUN time. Real clocks use time zones, so a city’s clock can differ from its sun by an hour or more.',
+  const g = ctx.ui.g;
+  if (!g) return title('sunclock', ctx, {
+    promise: 'The Earth turns, and the day turns with it. What time is it over there?',
+    levels: ['day, night and midnight', 'sunrise, sunset and the hour', 'the hour, with no ruler to help'], fmt: (x) => `${x} of 3`,
+    how: ['It is noon where the sun is overhead.', 'The Earth turns <b>15° of longitude every hour</b>. A quarter turn west the sun is rising; a quarter turn east it is setting.', 'Answer, then watch the night come round. This is sun time: a clock on a wall can differ by an hour or more.'],
   });
   if (g.over) {
-    const right = g.done.filter((x) => x.right).length;
-    return finishCard({ kicker: g.daily ? 'Today’s round' : 'Round complete', count: right, title: `of ${g.list.length} right`,
-      lines: ['You practised: longitude, and how the turning Earth makes day and night — 15° to every hour.'],
-      again: ['sunclock|start', 'Play again'], home: 'sunclock|home' });
+    const right = g.done.filter((x) => x.right).length, on = onward('sunclock', g.lv, g.won.stars, g.daily);
+    return end('sunclock', ctx, { score: right, of: `of ${g.list.length} right`, kicker: g.daily ? 'Today’s round' : LEVELS[g.lv], won: g.won, ...on,
+      body: `<ul class="gx-rows">${g.done.map((x, j) => `<li class="${x.right ? 'r' : 'w'}"><span><i>${explain(g.list[j])}</i></span></li>`).join('')}</ul>` });
   }
-  const q = g.list[g.i], done = g.done[g.i], sunLng = q.A.at[1];
-  const night = done ? `<path class="sc-night" d="${worldPath(geoCircle().center([wrap(sunLng + 180), 0]).radius(90)())}"/>` : '';
-  const pins = [{ at: q.A.at, cls: 'good', r: 7, label: `☀️ ${q.A.n}` }];
-  if (q.B) pins.push({ at: q.B.at, cls: 'goal', r: 6, label: q.B.n });
+  const q = g.list[g.i], done = g.done[g.i], sun = q.A.at[1];
+  const night = done ? `<path class="sc-night${fresh(g, 'n' + g.i, 'come')}" d="${worldPath(geoCircle().center([wrap(sun + 180), 0]).radius(90)())}"/>` : '';
+  const pins = [{ at: q.A.at, cls: 'gx-noon' + (Math.abs(q.A.at[0]) >= 24 ? '' : q.A.at[0] < 0 ? ' under' : ' lift'), r: 7, label: `${q.A.n} · noon` }];
+  if (q.B) pins.push({ at: q.B.at, cls: 'gx-ask-pin', r: 8, label: done ? `${q.B.n} · ${q.ans.replace(/^about /, '').toLowerCase()}` : `${q.B.n} ?` });
   if (done && done.at) pins.push({ at: done.at, cls: 'guess', r: 6 });
-  const tap = !q.B && !done;
-  return `${hud([`Question ${g.i + 1} of ${g.list.length}`, `Right: <b>${g.done.filter((x) => x.right).length}</b>`])}
-    <div class="gm-prompt"><p class="long-q" id="gm-q">${prompt(q)}</p>${readBtn('#gm-q')}</div>
-    ${worldSVG({ key: 'sun' + g.i, tap, pins, extra: night + (done && !q.B ? `<path class="sc-line" d="${worldPath({ type: 'LineString', coordinates: Array.from({ length: 37 }, (_, i) => [q.target, -90 + i * 5]) })}"/>` : ''), label: 'Sun clock world map' })}
-    ${q.B && !done ? `<div class="choice-row${q.opts.length === 2 ? ' two' : ''}">${q.opts.map((o, j) => `<button class="btn big opt" data-act="lib" data-arg="sunclock|pick|${esc(o)}"><span>${esc(o)}</span> <kbd>${j + 1}</kbd></button>`).join('')}</div>` : ''}
-    ${done ? `<div class="card gm-res"><p class="fb ${done.right ? 'good' : 'bad'}">${done.right ? 'Right — ' : 'Not this time. '}${explain(q)}</p>
-      <p class="muted small">The shaded half is night: the side of the Earth turned away from the sun (drawn as at an equinox).</p>
-      <button class="btn primary big" data-act="lib" data-arg="sunclock|next">${g.i + 1 < g.list.length ? 'Next' : 'See your score'} <kbd>Enter</kbd></button></div>` : ''}`;
+  return frame('sunclock', { pal: true, cls: done ? (done.right ? 'is-right' : 'is-wrong') : '',
+    top: `${progress(g.list.map((_, j) => (g.done[j] ? (g.done[j].right ? 'r' : 'w') : j === g.i ? 'n' : '')), `Question ${g.i + 1} of ${g.list.length}`)}${pill(`<b>${g.done.filter((x) => x.right).length}</b> right`)}`,
+    ask: prompt(ask(q)),
+    board: worldSVG({ key: 'sun' + g.i, tap: !q.B && !done, pins, extra: ruler(sun, g.lv) + night + (done && !q.B ? `<path class="sc-line" d="${meridian(q.target)}"/>` : '') + sunAt(sun), label: 'Sun clock world map' }),
+    foot: q.B ? answers('sunclock', q.opts, { done: !!done, state: (o) => (!done ? '' : o === q.ans ? 'right' : o === done.pick ? 'wrong' : 'gone'), html: (o) => (q.k === 'day' ? `${ico(o === 'Day' ? 'sun' : 'moon')}<span>${o}</span>` : `<span>${esc(o)}</span>`), cls: fresh(g, 'q' + g.i).trim() }) : '',
+    sheet: done ? sheet({ ok: done.right, title: done.right ? 'Right!' : 'Not this time', body: explain(q), next: 'sunclock|next', label: g.i + 1 < g.list.length ? 'Next' : 'See your score' }) : '' });
 }
 function explain(q) {
   const dl = Math.round(wrap((q.B ? q.B.at[1] : q.target) - q.A.at[1]));
@@ -86,22 +91,23 @@ function explain(q) {
 
 export function act(name, arg, ctx) {
   const g = ctx.ui.g;
-  if (name === 'start') { newRound(ctx, false); ctx.sfx.click(); }
-  else if (name === 'daily') newRound(ctx, true);
+  if (name === 'start') { newRound(ctx, false, levelOf(arg, ctx)); ctx.sfx.click(); }
+  else if (name === 'daily') newRound(ctx, true, 1);
   else if (name === 'home') ctx.ui.g = null;
+  else if (name === 'how') howAct(ctx);
   else if (!g || g.over) return;
-  else if (name === 'pick' && !g.done[g.i] && g.list[g.i].B) { const right = arg === g.list[g.i].ans; g.done[g.i] = { right }; ctx.tick(right); right ? ctx.sfx.good() : ctx.sfx.bad(); }
+  else if (name === 'pick' && !g.done[g.i] && g.list[g.i].B) { const q = g.list[g.i], right = arg === q.ans; g.done[g.i] = { right, pick: arg }; if (right) collect(ctx.data, g, q.A.cc, q.B.cc); ctx.tick(right); right ? ctx.sfx.good() : ctx.sfx.bad(); }
   else if (name === 'tap' && !g.done[g.i] && !g.list[g.i].B) {
     const t = JSON.parse(arg); if (t.lat == null) return;
     const q = g.list[g.i], right = Math.abs(wrap(t.lng - q.target)) <= TOL && Math.abs(t.lat) <= 66;
-    g.done[g.i] = { right, at: [t.lat, t.lng] }; ctx.tick(right); right ? ctx.sfx.good() : ctx.sfx.bad();
+    g.done[g.i] = { right, at: [t.lat, t.lng] }; if (right) collect(ctx.data, g, q.A.cc); ctx.tick(right); right ? ctx.sfx.good() : ctx.sfx.bad();
   } else if (name === 'next' && g.done[g.i]) {
     g.i++;
     if (g.i >= g.list.length) {
       g.over = true; const d = ctx.data, right = g.done.filter((x) => x.right).length;
       d.plays = (d.plays || 0) + 1;
-      if (g.daily) keepToday(d, right); else if (right > (d.best || 0)) d.best = right;
-      if (ctx.session) ctx.session(); if (ctx.earn) ctx.earn('stop'); ctx.save();
+      if (g.daily) { keepToday(d, right); g.won = { stars: starsOf(right / g.list.length) }; } else g.won = keepRound(d, g.lv, right, g.list.length);
+      if (ctx.sfx.finish) ctx.sfx.finish(); if (ctx.session) ctx.session(); if (ctx.earn) ctx.earn('stop'); ctx.save();
     }
   }
 }
@@ -120,7 +126,7 @@ export function selftest(ok) {
     const q = makeQ(seeded(band + i), band);
     if (q.opts) {
       ok(q.opts.filter((o) => o === q.ans).length === 1 && new Set(q.opts).size === q.opts.length, `${band}: one right answer, distinct options`);
-      ok(!prompt(q).toLowerCase().includes(q.ans.toLowerCase()) || q.k === 'day', `${band}: the answer is not in the question`);
+      ok(!ask(q).toLowerCase().includes(q.ans.toLowerCase()) || q.k === 'day', `${band}: the answer is not in the question`);
     } else ok(Math.abs(q.target) <= 180, `${band}: a tap target on the map`);
   }
 }

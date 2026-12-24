@@ -63,6 +63,8 @@ export const sfx = {
   coin() { play(() => { tone(1318, 0.14, 'sine', 0.08, 0, 2.76); tone(1760, 0.22, 'sine', 0.07, 0.07, 2.76); }, 0.5); },
   good() { play(() => { tone(784, 0.28, 'sine', 0.11, 0, 2.76); tone(1175, 0.42, 'sine', 0.09, 0.09, 2.76); }, 0.7); },
   bad() { play(() => { tone(330, 0.22, 'triangle', 0.07); tone(262, 0.32, 'triangle', 0.06, 0.1); }, 0.6); },
+  /* hotter is higher: the answer to a guess, in the ear */
+  heat(h) { play(() => { const f = [220, 277, 330, 440, 587, 784][h] || 330; tone(f, 0.3, 'sine', 0.1, 0, 2.76); if (h >= 3) tone(f * 1.5, 0.3, 'sine', 0.06, 0.08, 2.76); }, 0.5); },
   finish() { play(() => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, 'sine', 0.09, i * 0.08, 2)), 1.2); },
   level() { play(() => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.6, 'triangle', 0.08, i * 0.09, 2.76)), 1.4); },
   medal() { play(() => { [784, 988, 1175].forEach((f) => tone(f, 1.4, 'sine', 0.07, 0, 2.76)); [1568, 2093, 2637].forEach((f, i) => tone(f, 0.5, 'sine', 0.03, 0.25 + i * 0.07)); }, 1.8); },
