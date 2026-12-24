@@ -21,6 +21,7 @@ import { missDue, missCount } from './mistakes.js';
 import { shell as famShell } from './bizzing-shell.js';
 import { deckHTML, cardHTML, card as avCardData, PACK_COL } from './avatar-cards.js';
 import { feedOn } from './feed.js';
+import { simpleOn, simpleShell } from './simple.js';
 
 export const VERSION = '2.0';
 const av = (id, size = 48, alt = '') => `<img class="av" src="avatars/${esc(id)}.webp" width="${size}" height="${size}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
@@ -351,6 +352,12 @@ export function shell(body, { home = false } = {}) {
   const pre = `${R.demo ? '<div class="demo-bar" role="note"><b>Sample explorer</b> — a few weeks of made-up progress to look round. Nothing here is saved. <a href="./">Leave the sample</a></div>' : ''}
   ${R.fromHive && !run ? `<a class="hive-chip" href="${HIVE}">← back to my day</a>` : ''}
   ${h.parent.tester ? '<div class="tester" role="note">TESTER MODE — every stop is open. Nothing about the child changes. <button data-act="testerOff">Turn off</button></div>' : ''}`;
+  const overlays = `${k && R.ui.menu ? whoMenu(k) : ''}
+  ${k && R.ui.sheet === 'wallet' ? walletSheet(k) : ''}
+  ${k && R.ui.firstPop ? firstPop(k) : k && (R.ui.medalPop || []).length ? medalPop(R.ui.medalPop[0]) : ''}
+  ${k && R.ui.deck && !R.ui.firstPop && !(R.ui.medalPop || []).length ? deck(k) : ''}`;
+  /* the five-tab layout (simple.js) draws its own frame round the same screens */
+  if (simpleOn()) return `<a class="skip" href="#main">Skip to the content</a>${simpleShell(body, pre)}${overlays}`;
   const due = k ? missDue(k).length : 0;
   const out = famShell({
     app: 'geography', name: 'Geography', mascot: 'mascot/shelly-brand.webp', search: 'Search places, stops, words',

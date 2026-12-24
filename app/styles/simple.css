@@ -1,0 +1,128 @@
+/* simple.css — the five-tab layout's look (simple.js; Bizzing Bee's "Bee Simple", after Bizzing Path).
+   Solid blocks, no borders or shadows, radii 14–20, one family set heavy and tight for titles and numbers, the world's
+   own --action for the ONE next step, quiet grey for every other button, nothing under 13px. Light and dusk. */
+.gs{
+  --g-bg:#F4F5F7; --g-surf:#FFFFFF; --g-surf2:#E9ECF0; --g-ink:#15171B; --g-muted:#596170; --g-hover:#F0F2F5;
+  --g-acc:var(--action); --g-acc-ink:var(--action-ink); --g-tint:color-mix(in srgb,var(--action) 13%,var(--g-surf));
+  --g-font:'Hanken Grotesk',system-ui,-apple-system,sans-serif;
+  /* the screens inside wear the same ground and the same family */
+  --surface:var(--g-surf); --surface2:var(--g-surf2); --paper:var(--g-surf); --tint:var(--g-bg); --card:var(--g-surf);
+  --ink:var(--g-ink); --muted:var(--g-muted); --display:var(--g-font); --ui:var(--g-font); --sh-raised:none;
+  min-height:100dvh; background:var(--g-bg); color:var(--g-ink); font-family:var(--g-font);
+}
+.gs[data-gs-look="dusk"]{--g-bg:#0B0D10; --g-surf:#15181D; --g-surf2:#1F232A; --g-ink:#F4F5F6; --g-muted:#A6ADB8; --g-hover:#1A1E24}
+html.gs-on body{background:var(--g-bg,#F4F5F7)}
+html.gs-on[data-mode="dark"] body{background:#0B0D10}
+html.gs-on #scene{display:none}
+
+/* ---- the frame: a rail from 900px, a top line and a bar below */
+.gs-rail{display:none}
+.gs-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--g-bg)}
+.gs-brand{display:inline-flex;align-items:center;gap:10px;font:900 20px/1 var(--g-font);letter-spacing:-.02em;color:var(--g-ink)}
+.gs-brand i{font-style:normal;font-weight:700}
+.gs-brand img{width:34px;height:34px;object-fit:contain}
+.gs-coins{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:var(--g-surf);font:800 15px/1 var(--g-font);cursor:pointer}
+.gs-coins .ico{width:18px;height:18px;color:#D99A0B}
+.gs-main{max-width:1000px;margin:0 auto;padding:8px 16px 112px}
+.gs-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);background:var(--g-surf);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.gs-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;border-radius:14px;color:var(--g-muted);font:700 13px/1 var(--g-font);text-decoration:none}
+.gs-tab .ico{width:24px;height:24px}
+.gs-tab[aria-current="page"]{color:var(--g-ink)}
+.gs-tab[aria-current="page"] .ico{color:var(--g-acc)}
+@media (min-width:900px){
+  .gs-rail{display:flex;flex-direction:column;gap:22px;position:fixed;top:0;bottom:0;left:0;width:248px;padding:22px 16px;background:var(--g-surf);z-index:30}
+  .gs-tabs{display:flex;flex-direction:column;gap:4px}
+  .gs-rail .gs-tab{flex-direction:row;justify-content:flex-start;gap:14px;min-height:52px;padding:0 16px;font-size:17px;color:var(--g-muted)}
+  .gs-rail .gs-tab[aria-current="page"]{background:var(--g-surf2);color:var(--g-ink)}
+  .gs-top{margin-left:248px;justify-content:flex-end;padding:14px 32px 0}
+  .gs-top .gs-brand{display:none}
+  .gs-bar{display:none}
+  .gs .gs-main{margin-left:max(248px,calc((100vw - 1000px) / 2 + 124px));padding:8px 40px 64px}
+}
+/* a screen below a tab: the whole window, ONE close button (Bizzing Path's lesson frame) */
+.gs-fbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--g-bg)}
+.gs-x{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:0;background:var(--g-surf);color:var(--g-ink);cursor:pointer}
+.gs-x .ico{width:24px;height:24px}
+.gs-mainf{max-width:1180px;padding-bottom:48px}
+.gs-focus .back[data-arg="home"],.gs-focus .back[data-arg="play"],.gs-focus .back[data-arg="library"]{visibility:hidden}
+.gs-bare .gs-main{max-width:none;padding:0}
+.gs .demo-bar{position:sticky;top:0;z-index:40}
+@media (min-width:900px){.gs:has(.demo-bar) .gs-rail{top:30px}}
+
+/* ---- the parts */
+.gs-page{display:flex;flex-direction:column;gap:14px}
+.gs-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 0 4px}
+.gs-kick{margin:0 0 2px;font:700 15px/1.3 var(--g-font);color:var(--g-muted)}
+.gs-h{margin:0;font:900 clamp(40px,9vw,60px)/1 var(--g-font);letter-spacing:-.035em;color:var(--g-ink)}
+.gs-h2{margin:10px 0 10px;font:800 22px/1.2 var(--g-font);letter-spacing:-.01em}
+.gs-sub{margin:2px 0 0;font:500 15px/1.4 var(--g-font);color:var(--g-muted)}
+.gs-round{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;border:0;background:var(--g-surf);color:var(--g-ink);cursor:pointer;flex:none}
+.gs-round .ico{width:24px;height:24px}
+.gs-btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border:0;border-radius:14px;background:var(--g-surf2);color:var(--g-ink);font:800 17px/1 var(--g-font);cursor:pointer;white-space:nowrap;flex:none}
+.gs-btn:hover{filter:brightness(.97)}
+.gs-btn.main{background:var(--g-acc);color:var(--g-acc-ink);width:100%;min-height:56px;font-size:18px}
+.gs-btn:focus-visible,.gs-tab:focus-visible,.gs-tile:focus-visible,.gs-li:focus-visible,.gs-card:focus-visible,.gs-x:focus-visible,.gs-round:focus-visible{outline:3px solid var(--g-acc);outline-offset:2px}
+.gs-card{display:flex;align-items:center;gap:16px;width:100%;padding:18px 20px;border:0;border-radius:20px;background:var(--g-surf);color:var(--g-ink);text-align:left;font:inherit}
+button.gs-card{cursor:pointer}
+.gs-card h2{margin:0;font:800 22px/1.2 var(--g-font);letter-spacing:-.01em}
+.gs-chev{margin-left:auto;color:var(--g-muted);flex:none}
+.gs-chev .ico{width:22px;height:22px}
+/* the one next step: a tinted block, the world's painting, the one filled button */
+.gs-hero{display:grid;gap:18px;padding:18px;border-radius:22px;background:var(--g-tint)}
+.gs-hero-p{display:block;aspect-ratio:16/9;border-radius:16px;background:var(--g-surf2) center/cover no-repeat}
+.gs-hero-t{display:flex;flex-direction:column;gap:6px;justify-content:center;min-width:0}
+.gs-hero-t h2{margin:0;font:900 clamp(26px,4.4vw,34px)/1.1 var(--g-font);letter-spacing:-.025em}
+.gs-hero-t .gs-btn{margin-top:12px}
+.gs-row .gs-btn.main,.gs-card .gs-btn.main{width:auto;min-height:52px;font-size:17px}
+@media (min-width:700px){.gs-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.gs-hero-p{aspect-ratio:auto;min-height:190px}}
+.gs-row{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:20px;background:var(--g-surf)}
+.gs-big{flex:none;min-width:56px;font:900 52px/1 var(--g-font);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.gs-row-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.gs-row-t b{font:800 19px/1.25 var(--g-font)}
+.gs-row-t span{font:500 15px/1.35 var(--g-font);color:var(--g-muted)}
+.gs-row-pic{flex:none;width:72px;height:72px;border-radius:14px;background:var(--g-surf2) center/cover no-repeat}
+.gs-goal-r{flex:none;width:76px;height:76px}
+.gs-goal-t{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gs-goal-t b{font:800 19px/1.2 var(--g-font)}
+.gs-goal-t span{font:500 15px/1.35 var(--g-font);color:var(--g-muted)}
+.gs-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.gs-stat{padding:16px 18px;border-radius:20px;background:var(--g-surf)}
+.gs-stat b{display:block;font:900 44px/1 var(--g-font);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.gs-stat span{display:block;margin-top:6px;font:500 14px/1.3 var(--g-font);color:var(--g-muted)}
+.gs-level{flex-wrap:wrap;justify-content:space-between}
+.gs-level > div{flex:1 1 320px;min-width:0}
+.gs-bar-wrap,.gs-level .gs-bar{display:block;height:10px;margin:12px 0 6px;border-radius:99px;background:var(--g-surf2);overflow:hidden}
+.gs-level .gs-bar i{display:block;height:100%;border-radius:inherit;background:var(--g-acc)}
+.gs-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
+.gs-tile{display:flex;flex-direction:column;padding:0;border:0;border-radius:20px;background:var(--g-surf);color:var(--g-ink);text-align:left;cursor:pointer;overflow:hidden;font:inherit}
+.gs-tile-p{display:block;aspect-ratio:16/10;background:var(--g-surf2) center/cover no-repeat}
+.gs-tile-t{display:flex;flex-direction:column;gap:3px;padding:12px 16px 16px}
+.gs-tile-t b{font:800 16px/1.25 var(--g-font)}
+.gs-tile-t span{font:500 14px/1.3 var(--g-font);color:var(--g-muted)}
+.gs-tile:hover{background:var(--g-hover)}
+@media (max-width:420px){.gs-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gs-list{display:flex;flex-direction:column;border-radius:20px;background:var(--g-surf);overflow:hidden}
+.gs-li{display:flex;align-items:center;gap:14px;min-height:58px;padding:0 20px;border:0;background:none;color:var(--g-ink);font:700 17px/1.2 var(--g-font);text-align:left;cursor:pointer}
+.gs-li + .gs-li{box-shadow:inset 0 1px 0 var(--g-surf2)}
+.gs-li:hover{background:var(--g-hover)}
+.gs-li .ico{width:22px;height:22px;color:var(--g-muted);flex:none}
+.gs-n{margin-left:auto;font:600 15px/1 var(--g-font);color:var(--g-muted)}
+.gs-dot{width:12px;height:12px;border-radius:4px;flex:none}
+.gs-me .gs-face{flex:none;width:96px;height:96px;padding:0;border:0;border-radius:24px;background:var(--g-surf2);cursor:pointer;overflow:hidden}
+.gs-me .gs-face img{width:100%;height:100%;object-fit:contain}
+.gs-me > div{flex:1;min-width:0}
+.gs-coach .shelly{flex:none;width:64px;height:64px}
+.gs-find{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 20px;border:0;border-radius:18px;background:var(--g-surf);color:var(--g-muted);font:500 17px/1 var(--g-font);text-align:left;cursor:pointer}
+.gs-find .ico{width:22px;height:22px}
+.gs-feed{justify-content:flex-start}
+.gs-feed b{font:800 19px/1 var(--g-font)}
+.gs-feed span:not(.gs-chev){color:var(--g-muted);font-weight:500}
+@media (max-width:560px){.gs-row{flex-wrap:wrap}.gs-row .gs-btn{width:100%}.gs-stat b{font-size:34px}.gs-big{font-size:44px}}
+
+/* ---- the screens inside wear the look: solid blocks, no borders or shadows, one family */
+.gs .card{border:0;box-shadow:none;border-radius:20px;background:var(--g-surf)}
+.gs .phead-t h1{font-family:var(--g-font);font-weight:900;letter-spacing:-.025em}
+.gs h2,.gs h3{font-family:var(--g-font)}
+.gs .btn{border-radius:14px;font-family:var(--g-font);font-weight:800;box-shadow:none}
+.gs .btn.primary{background:var(--g-acc);color:var(--g-acc-ink);border-color:var(--g-acc)}
+.gs .chip{border-radius:999px}

@@ -15,6 +15,7 @@ import { CATALOGUE, byAvatar, worldNo, canWear, stateOf as avState } from './ava
 import { buy as buyAvatar, buyWorld as buyWorldFam, worldOpen } from './bizzing-avatars.js';
 import { byId, drill, correct, worldOf, STOPS, newSeen, remember, vary } from './stops.js';
 import * as CZ from './coach.js';
+import * as S from './simple.js';
 import { newHousehold, newKid, kid, AVATARS, tick, session, GOALS, stopRec, scoreRun, road, stopOpen, lvFor, passLevel, levelOf, CHECK_PASS } from './model.js';
 import { byCc } from './geo.js';
 import { shuffle, rnd } from './rand.js';
@@ -126,7 +127,7 @@ function focusTool(id, item) {
   if (!FOCUS[id]) return;
   loadTool(id).then((t) => { if (!t) return; FOCUS[id](t, libCtx(id), item); if (R.ui.nav === 'lib' && R.ui.arg === id) render(); });
 }
-const ROUTES = new Set(['home', 'atlas', 'world', 'stop', 'road', 'exp', 'expd', 'proj', 'library', 'play', 'lib', 'game', 'me', 'settings', 'shop', 'collection', 'medals', 'help', 'search', 'mistakes', 'coach', 'feed', 'run', 'welcome', 'grownups', 'privacy', 'story']);
+const ROUTES = new Set(['home', 'atlas', 'world', 'stop', 'road', 'exp', 'expd', 'proj', 'library', 'play', 'lib', 'game', 'me', 'settings', 'shop', 'collection', 'medals', 'help', 'search', 'mistakes', 'coach', 'feed', 'run', 'welcome', 'grownups', 'privacy', 'story', 'learn', 'review', 'explore', 'mypage']);
 function go(nav, arg = null, fromHash = false) {
   let focus = null;
   if ((nav === 'lib' || nav === 'expd') && arg && arg.includes('/')) { const i = arg.indexOf('/'); focus = arg.slice(i + 1); arg = arg.slice(0, i); }
@@ -143,6 +144,9 @@ function go(nav, arg = null, fromHash = false) {
   if (nav === 'game' && !GAME_IDS.has(arg)) { nav = 'play'; arg = null; }
   if (nav === 'world' && !worldOf(arg)) { nav = 'atlas'; arg = null; }
   if (nav === 'story' && !storyById(arg)) { nav = 'atlas'; arg = null; }
+  /* the five-tab layout's own tabs land on their nearest screen in the original layout */
+  if (!S.simpleOn() && ({ learn: 1, review: 1, explore: 1 })[nav]) { nav = { learn: 'atlas', review: 'mistakes', explore: 'library' }[nav]; arg = null; }
+  if (S.TAB_IDS.has(nav)) R.ui.sTab = nav;
   if (nav === 'story' && (R.ui.nav !== 'story' || R.ui.arg !== arg)) R.ui.storyPage = 0;
   const corrected = fromHash && nav !== asked;
   if (nav !== asked) fromHash = false;
@@ -184,7 +188,9 @@ function screen() {
       loadTool(meta.id).then(() => { if (isTool() && R.ui.arg === meta.id) render(); });
       return `<section class="tool-page">${V.pageHead(`${gi(meta.glyph)} ${meta.name}`, '', n === 'game' ? V.back('nav', 'Play', 'play') : V.back('nav', 'Library', 'library'))}<div class="card center-card"><p class="muted">Opening ${V.esc(meta.name)}…</p></div></section>`;
     }
-    case 'me': { const out = C.viewMe(); markSeen(k); return out; }   // a new sticker is shown once as new, then kept
+    case 'me': if (S.simpleOn()) return S.tabView('me'); // falls through to My page in the original layout
+    case 'mypage': { const out = C.viewMe(); markSeen(k); return out; }   // a new sticker is shown once as new, then kept
+    case 'learn': case 'review': case 'explore': return S.tabView(n);
     case 'settings': return C.viewSettings();
     case 'shop': return C.viewShop();
     case 'collection': return C.viewCollection();
@@ -194,7 +200,7 @@ function screen() {
     case 'mistakes': return V.viewMistakes();
     case 'coach': return V.viewCoach();
     case 'feed': return viewFeed(k);
-    default: return V.viewHome();
+    default: return S.simpleOn() ? S.tabView('home') : V.viewHome();
   }
 }
 /* the Play tab: the flagship as a big painted card, then every game */
@@ -273,6 +279,7 @@ function render() {
   html.setAttribute('data-text', Store.loadDevice('text', 'm'));
   if (Store.loadDevice('motion', false)) html.setAttribute('data-motion', 'reduced'); else html.removeAttribute('data-motion');
   html.classList.toggle('calm', !!Store.loadDevice('calm', false));
+  html.classList.toggle('gs-on', S.simpleOn() && !!kid(R.h));   // the five-tab layout: plain ground, no living scene
   setCalm(!!Store.loadDevice('calm', false));
   if (kk) setSayRate((kk.prefs || {}).rate || 1);
   /* music: the world's loop, home's, or the games' (a run is a game) */
@@ -438,6 +445,12 @@ function finish(run) {
 /* ------------------------------------------------------------- actions */
 
 on('nav', (a) => go(a || 'home'));
+/* the five-tab layout (simple.js): a screen and its item in one argument, Continue, the one close button, a trap, the switch */
+on('to', (a) => { const [n, x] = String(a).split('|'); go(n, x || null); });
+on('continue', () => doContinue());
+on('simpleBack', () => { R.run = null; go(R.ui.sTab || 'home'); });
+on('coachOpen', (t) => { R.ui.coachTrap = t; go('coach'); });
+on('layout', () => { Store.saveDevice('layout', S.simpleOn() ? 'original' : 'simple'); go('home'); });
 on('openWorld', (w) => { R.ui.pick = null; go('world', w); });
 on('openStory', (w) => go('story', w));
 on('storyPage', (i) => { R.ui.storyPage = +i; hush(); render(); storyRead(); const b = root.querySelector('.st-nav .primary') || root.querySelector('.st-nav button'); if (b) b.focus({ preventScroll: true }); });

@@ -138,6 +138,27 @@ Inherited from the family, and it holds here:
   empty state's one line saying what to do.
 - **Never** put a real model identifier in commits, PRs, code, or any pushed artefact.
 
+## The five-tab layout (the owner, Dec 2026: "look at bizzingpath and new bizzing bee and make overall ui change")
+
+Bizzing Bee's "Bee Simple", after Bizzing Path, brought here as a **second SHELL, not a second app** (`src/simple.js`,
+`styles/simple.css`). **The default on every device**; the original (the family bar and six tabs, everything in the
+section below) is one switch away — Grown-ups → "Original layout", kept on the device (`bzg_device.layout`).
+- **Five tabs**: Today · Learn · Review · Explore · Me (`#/home`, `#/learn`, `#/review`, `#/explore`, `#/me`) — a rail
+  from 900px, a bar below. Today: the ONE next step (next.js, a painted block and the one filled button), the daily
+  goal, the 5-minute trip, misses when due, the expedition, three numbers. Learn: the level, the worlds, the expeditions.
+  Review: the mistakes deck, the Coach, what catches you. Explore: search, My Feed, every game and every Library tool.
+  Me: the avatar card, Collection, Medals, Shop, My progress (`#/mypage`), Settings, Grown-ups, Help, Privacy.
+  In the original layout `learn` / `review` / `explore` land on the Atlas, My mistakes and the Library.
+- **Any other screen fills the window with ONE close button** (`simpleBack` → the tab it left, `R.ui.sTab`) and no
+  tabs — Bizzing Path's lesson frame. Every tile is the app's own opener, so locks, gates and the PIN stand.
+- **The look**: solid blocks, no borders or shadows, radii 14–20, Hanken Grotesk set heavy and tight for titles and
+  numbers, the world's own `--action` for the one next step, quiet grey for every other button, nothing under 13px,
+  light and dusk; the screens inside wear it too (`.gs .card`). No living scene behind it (`html.gs-on`).
+- **test/simple-ui.mjs** (in `npm run check`): five tabs as rail and bar, one filled button a page (watched to fail on a
+  second), one close button back to its tab, Continue, nothing sideways or under 13px, light and dusk, the switch,
+  `?demo` writes nothing. `test/ui.mjs`, `photos-ui.mjs` and `feed-ui.mjs` pin the original layout on.
+- **Not yet in it: the games' one look** (Bee's: one solid colour and one character a game). That is the next step.
+
 ## The shape of the app (the family's, harmonised)
 
 - **Tabs: Home · Atlas · Expeditions · Library · Play · My Feed** (My Feed last, FAMILY-STANDARD §6a; a grown-up can switch it off behind the PIN). "My road" is the Atlas's second tab,

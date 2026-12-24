@@ -25,6 +25,8 @@ await new Promise((r) => setTimeout(r, 700));
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.error('  ✗ ' + m); } else if (process.env.V) console.log('  ✓ ' + m); };
 const exe = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const browser = await chromium.launch({ executablePath: existsSync(exe) ? exe : undefined });
+/* this check drives the ORIGINAL layout (the family's bar and six tabs); test/simple-ui.mjs drives the five-tab one */
+{ const np = browser.newPage.bind(browser); browser.newPage = async (o) => { const pg = await np(o); await pg.addInitScript(() => { try { const d = JSON.parse(localStorage.getItem('bzg_device') || '{}'); if (!d.layout) { d.layout = 'original'; localStorage.setItem('bzg_device', JSON.stringify(d)); } } catch (_) {} }); return pg; }; }
 const errors = [];
 
 /* a screen point inside a shape (the biggest path with that id), found by
