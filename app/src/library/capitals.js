@@ -20,11 +20,11 @@ const CONTS = ['All', ...CONTINENTS.filter((c) => c.id !== 'Antarctica').map((c)
 const listFor = (cont) => QUIZ.filter((c) => cont === 'All' || c.cont === cont);
 export const known = (data, cc) => ((data.box || {})[cc] || 0) >= 2;
 
-/* Leitner: right on a new day climbs one box (max 4); a miss drops one. */
+/* Leitner: right on a new day climbs one box (max 4); a miss drops one. The first box can be won back the same day. */
 export function record(data, cc, right, day = dayKey()) {
   data.box = data.box || {}; data.last = data.last || {};
   const b = data.box[cc] || 0;
-  if (right) { if (data.last[cc] !== day) data.box[cc] = Math.min(4, b + 1); }
+  if (right) { if (data.last[cc] !== day || b === 0) data.box[cc] = Math.min(4, b + 1); }
   else data.box[cc] = Math.max(0, b - 1);
   data.last[cc] = day;
 }

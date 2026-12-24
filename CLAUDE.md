@@ -218,6 +218,10 @@ section below) is one switch away — Grown-ups → "Original layout", kept on t
   chooses), then a **ready** card with a face and a world already picked (A3: name, age, Start; **five**
   Common faces and **two** open worlds behind "Change") — and then an easy first question on the whole map
   whose right answer is celebrated (A8), then the first stop.
+- **A capitals stop teaches the whole continent** (the owner: "I should learn all capitals, no? Not just 10"; `src/capset.js`): the
+  next ten are shown, exactly those are asked, "23 of 45" is counted in Country Capitals' own record, and "All 45 in one go" asks
+  the lot. Seven in ten still passes the road; the **third star needs every capital**. Ones that carry their country's name are
+  listed, not asked. `test/capset.mjs` walks all five stops to the end.
 - **A reached world is the child's to wander** (D9, the owner): the road leads from world to world in order,
   but inside a world with an open stop, any of this level's stops opens in any order (`model.js stopOpen`).
 - **Stickers** (L7, the owner): one explorer can send another on this device one of eight pictures

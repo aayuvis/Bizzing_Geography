@@ -16,6 +16,7 @@ import { buy as buyAvatar, buyWorld as buyWorldFam, worldOpen } from './bizzing-
 import { byId, drill, correct, worldOf, STOPS, newSeen, remember, vary } from './stops.js';
 import * as CZ from './coach.js';
 import * as S from './simple.js';
+import { isCap, capState, nextSet, setQuestions, capRecord } from './capset.js';
 import { newHousehold, newKid, kid, AVATARS, tick, session, GOALS, stopRec, scoreRun, road, stopOpen, lvFor, passLevel, levelOf, CHECK_PASS } from './model.js';
 import { byCc } from './geo.js';
 import { shuffle, rnd } from './rand.js';
@@ -275,7 +276,7 @@ function render() {
   html.setAttribute('data-text', Store.loadDevice('text', 'm'));
   if (Store.loadDevice('motion', false)) html.setAttribute('data-motion', 'reduced'); else html.removeAttribute('data-motion');
   html.classList.toggle('calm', !!Store.loadDevice('calm', false));
-  html.classList.toggle('gs-on', S.simpleOn() && !!kid(R.h));   // the five-tab layout: plain ground, no living scene
+  html.classList.toggle('gs-on', S.simpleOn());   // the five-tab layout: plain ground, no living scene
   setCalm(!!Store.loadDevice('calm', false));
   if (kk) setSayRate((kk.prefs || {}).rate || 1);
   /* music: the world's loop, home's, or the games' (a run is a game) */
@@ -373,6 +374,8 @@ function answer(given) {
     tick(k, right, right && !hinted ? xpFor(k, src, run.kind === 'drill' ? { stop: run.stop, lv: run.lv } : {}) : 0);
     if (right && !hinted) run.coins = (run.coins || 0) + earn('right', true);
     /* the mistakes deck (F3): a miss is kept, with its picture, and comes back after a gap */
+    /* a capital is one record, wherever it is asked */
+    if (q.cap) capRecord(k, q.cap, right);
     if (run.kind === 'mist' && q.missKey) { const r2 = right ? missRight(k, q.missKey) : missWrong(k, q.missKey); run.fb.deck = r2; }
     else if (!right) missAdd(k, q, q.from || (run.kind === 'drill' && byId[run.stop] ? byId[run.stop].title : run.title));
     /* the first right answer this explorer ever gives is a moment (A8) — not the sign-up */
@@ -397,11 +400,13 @@ function finish(run) {
   if (run.kind === 'trial') { R.trial = { right, n }; run.summary = { lines: [right ? 'That is how it works: read, think, answer. Make your explorer and the journey starts here.' : 'Not this time — that is how you learn. Make your explorer and the journey starts here.'], buttons: [] }; return; }
   if (n) session(k);   // one notch on Today’s ring
   if (run.kind === 'drill') {
-    const res = scoreRun(k, run.stop, run.lv, right, n);
+    const caps = isCap(run.stop) ? capState(k, run.stop) : null, res = scoreRun(k, run.stop, run.lv, right, n, Date.now(), !caps || caps.all);
     const rd = road(k);
     const best = Math.round((100 * right) / n) >= (stopRec(k, run.stop).best || 0) && res.passed;
-    run.summary = { stars: res.stars, lines: [res.passed ? `You ${res.firstPass ? 'passed' : 'walked'} <b>${V.esc(byId[run.stop].title)}</b> with ${right} of ${n}${best && stopRec(k, run.stop).runs > 1 ? ' — your best yet' : ''}${res.gained ? ` · ${'★'.repeat(res.stars)}` : ''}.` : `${right} of ${n} on ${V.esc(byId[run.stop].title)}. Seven right passes it — read the lesson again, then have another go.`] };
-    if (res.passed && rd.next) run.summary.buttons = [V.btn(`Next stop: ${byId[rd.next.stop].title} →`, 'openStop', rd.next.stop, 'big')];
+    run.summary = { stars: res.stars, lines: [res.passed ? `You ${res.firstPass ? 'passed' : 'walked'} <b>${V.esc(byId[run.stop].title)}</b> with ${right} of ${n}${best && stopRec(k, run.stop).runs > 1 ? ' — your best yet' : ''}${res.gained ? ` · ${'★'.repeat(res.stars)}` : ''}.` : `${right} of ${n} on ${V.esc(byId[run.stop].title)}. ${caps && n !== 10 ? 'Seven in ten' : 'Seven right'} passes it — read the lesson again, then have another go.`] };
+    if (caps) run.summary.lines.push(caps.all ? `You have every capital here: all <b>${caps.ask.length}</b>.` : `You have <b>${caps.got.length}</b> of ${caps.ask.length} capitals.`);
+    if (caps && !caps.all) run.summary.buttons = [V.btn(`Next ${Math.min(10, caps.ask.length - caps.got.length)} capitals →`, 'openStop', run.stop, 'big'), ...(res.passed && rd.next ? [V.btn(`Next stop: ${byId[rd.next.stop].title}`, 'openStop', rd.next.stop, 'ghost')] : [])];
+    else if (res.passed && rd.next) run.summary.buttons = [V.btn(`Next stop: ${byId[rd.next.stop].title} →`, 'openStop', rd.next.stop, 'big')];
     if (res.passed && rd.all) run.summary.lines.push(`Every stop on Level ${rd.L.n} is done. Take the level check to open the next level.`);
     if (res.slipped) run.summary.lines.push(`This stop had not been practised for a few weeks and slipped: ${'★'.repeat(res.stars)} now. One more pass brings it back.`);
     if (res.reviewed) run.summary.lines.push('Reviewed after a few weeks — still yours.');
@@ -498,8 +503,9 @@ on('expDay', (arg) => {
   if (r.go) go(r.go[0], r.go[1]); else render();
 });
 on('learned', (id) => { const r = stopRec(kid(R.h), id); if (!r.learned) { r.learned = true; r.stars = Math.max(r.stars, 1); save(); sfx.coin(); } render(); });
-function startDrill(id, extra = {}) { const s = byId[id], k = kid(R.h), lv = lvFor(k, id); startRun('drill', s.title, drill(s, lv, 10), { stop: id, lv, sub: `${gi(s.glyph)} ${['', 'First look', 'Deeper', 'Stretch'][lv]}`, ...extra }); }
+function startDrill(id, extra = {}, all = false) { const s = byId[id], k = kid(R.h), lv = lvFor(k, id); startRun('drill', s.title, k && isCap(id) ? setQuestions(id, lv, all ? capState(k, id).ask : nextSet(k, id)) : drill(s, lv, 10), { stop: id, lv, sub: `${gi(s.glyph)} ${['', 'First look', 'Deeper', 'Stretch'][lv]}`, ...extra }); }
 on('startDrill', (id) => startDrill(id));
+on('drillAll', (id) => startDrill(id, {}, true));
 /* try one question before making an explorer (A5): nothing is saved until sign-up */
 /* the landing's own round and its three live frames (views.js viewLanding) */
 on('landAns', (a) => { const L = R.ui.land, q = V.landRound()[L.i]; if (!q || L.picks[L.i]) return; L.picks[L.i] = a; if (a === q.ans) { L.score++; sfx.good(); } else sfx.bad(); render(); const b = root.querySelector('.lh-try .btn.primary'); if (b) b.focus({ preventScroll: true }); });

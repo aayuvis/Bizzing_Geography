@@ -25,6 +25,18 @@ const browser = await chromium.launch({ executablePath: existsSync(exe) ? exe : 
 const TABS = ['home', 'learn', 'review', 'explore', 'me'];
 const household = () => { const h = newHousehold(), k = newKid('Ahana', '8-10', 'dolphin'); h.kids.push(k); h.active = k.id; return h; };
 
+/* the opening screens and a full-window screen stand in the middle: as much room on the left as on the right, and some of it
+   (the rail's room was once kept on screens that have no rail, and every opening screen leaned right) */
+async function centred(w, h) {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true });
+  const mid = async (sel, what) => { await page.waitForSelector(sel); await page.waitForTimeout(200); const [l, r] = await page.evaluate((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, document.documentElement.clientWidth - b.right]; }, sel); ok(Math.abs(l - r) <= 2 && l >= 12, `${w}×${h}: ${what} is centred (${Math.round(l)} left, ${Math.round(r)} right)`); };
+  await page.goto(BASE); await mid('#main > *', 'the landing');
+  await page.click('[data-act=obStart]'); await mid('#main > *', 'the name'); await page.fill('#kname', 'Ahana'); await page.click('[data-act=obNext]'); await mid('#main > *', 'the age');
+  await page.click('[data-act=draftBand][data-arg="8-10"]'); await page.click('[data-act=obReady]'); await mid('#main > *', 'the ready card');
+  await page.click('[data-act=createKid]'); await page.waitForTimeout(400); await page.evaluate(() => { window.__bzg.R.ui.medalPop = []; window.__bzg.go('coach'); }); await mid('.gs-focus #main > *', 'a full-window screen');
+  await page.close();
+}
+
 async function run(vp, tag, mode) {
   const phone = vp.width < 900, errors = [];
   const page = await browser.newPage({ viewport: vp, deviceScaleFactor: 1, hasTouch: vp.width < 760, colorScheme: mode === 'dark' ? 'dark' : 'light' });
@@ -82,6 +94,7 @@ async function demo() {
 }
 
 try {
+  await Promise.all([[1180, 820], [820, 1180], [1366, 1024], [390, 844]].map(([w, h]) => centred(w, h)));
   await run({ width: 1280, height: 800 }, 'desktop', 'light');
   await run({ width: 390, height: 844 }, 'phone', 'light');
   await run({ width: 1280, height: 800 }, 'desktop dusk', 'dark');

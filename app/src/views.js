@@ -1,6 +1,8 @@
 /* views.js — every screen, as a function from state to a string.
    Views never compute progress; model.js does. */
 
+import { isCap, capState, nextSet } from './capset.js';
+import { GAME_META } from './games/meta.js';
 import { R } from './runtime.js';
 import { esc, cls, plural } from './ui.js';
 import { ico, gi } from './icons.js';
@@ -22,7 +24,7 @@ import { POSTCARDS } from './data/postcards.js';
 import { dayKey, seeded, pick, shuffle } from './rand.js';
 import { SHELF } from './library/index.js';
 import { GKEY } from './photos.js';
-import { byCc, CONTINENTS, QUIZ as COUNTRIES_Q, fmtArea } from './geo.js';
+import { capOf, capsText, byCc, CONTINENTS, QUIZ as COUNTRIES_Q, fmtArea } from './geo.js';
 import { regionsOf } from './library/states.js';
 import { known as capKnown } from './library/capitals.js';
 import { listOptions } from './listmode.js';
@@ -201,7 +203,7 @@ function viewLanding() {
       <div class="lh-words">
         <p class="kicker">Maps · Countries · The restless Earth · Ages 6–14</p>
         <h1 class="display">Know the world — <em>and know how you know.</em></h1>
-        <p class="lead">${STOPS.length} stops on a painted Atlas, ${EXPEDITIONS.length} expeditions, ${195} countries and seven games — every map drawn by the app from open data, every fact with its source.</p>
+        <p class="lead">${STOPS.length} stops on a painted Atlas, ${EXPEDITIONS.length} expeditions, ${195} countries and ${Object.keys(GAME_META).length} games — every map drawn by the app from open data, every fact with its source.</p>
         <div class="row gap lh-cta">${btn(`Start exploring ${ico('next')}`, 'obStart', '', 'primary big')}<a class="btn big ghost" href="?demo#/grownups">See a sample explorer’s report</a></div>
         <p class="muted small">No account, no email, no ads. A first name and an age band, kept on this device.</p>
       </div>
@@ -236,7 +238,7 @@ function hourCard(k, pc) {
   const said = a ? (a.cc === q.c.cc ? `<p class="fb good">Right — ${esc(pc.place)}.</p>` : `<p class="fb bad">Not ${esc(byCc[a.cc].name)} — it is ${esc(q.c.name)}: ${esc(pc.place)}.</p>`) : '';
   return `<section class="bz-card bz-hour hourq-tile" data-bz="hour" data-hourq aria-labelledby="hourq-q">
     <div class="hourq-b"><span class="bz-kicker">Place of the hour · a painting, not a photo</span><h3 id="hourq-q">Which country is this?</h3>
-      ${said}<div class="choice-row">${q.opts.map((o) => `<button class="btn opt${a ? (o.cc === q.c.cc ? ' right' : o.cc === a.cc ? ' wrong' : '') : ''}" data-act="hourAns" data-arg="${o.cc}" ${a ? 'disabled' : ''}>${esc(o.name)}</button>`).join('')}</div>
+      ${said || `<div class="choice-row">${q.opts.map((o) => `<button class="btn opt" data-act="hourAns" data-arg="${o.cc}">${esc(o.name)}</button>`).join('')}</div>`}
       ${a ? `<a class="hourq-pin" href="#/place/${pc.id}">Pin it on the map →</a>` : ''}</div></section>`;
 }
 
@@ -430,24 +432,44 @@ export function viewStory(id) {
 
 /* ------------------------------------------------------------- a stop */
 
+/* a capitals stop teaches the whole continent (capset.js): how many you have, the next ten to look at, then those ten asked */
+function capCard(id, k, rec, kick) {
+  const s = capState(k, id), set = nextSet(k, id), done = s.got.length, left = s.ask.length - done, n = Math.min(set.length, left || set.length);
+  const have = new Set(s.got.map((c) => c.cc)), conts = CONTINENTS.filter((c) => s.list.some((x) => x.cont === c.id)).map((c) => c.view);
+  const view = [Math.min(...conts.map((v) => v[0])), Math.min(...conts.map((v) => v[1])), Math.max(...conts.map((v) => v[2])), Math.max(...conts.map((v) => v[3]))];
+  const li = (c) => `<li class="${have.has(c.cc) ? 'got' : ''}"><img src="flags/${c.cc.toLowerCase()}.svg" alt="" width="36" height="27" loading="lazy"><span><b>${esc(capsText(c))}</b><i>${esc(c.name)}</i></span>${have.has(c.cc) ? ico('check') : ''}</li>`;
+  return `<div class="card drill-card cap-card">
+      <p class="kicker">${kick}</p>
+      <div class="cap-top"><h3>${s.all ? `All ${s.ask.length} capitals are yours` : `<b class="cap-n">${done}</b> of ${s.ask.length} capitals`}</h3>
+        <span class="cap-bar" role="progressbar" aria-label="Capitals answered right" aria-valuemin="0" aria-valuemax="${s.ask.length}" aria-valuenow="${done}"><i style="width:${Math.round((100 * done) / s.ask.length)}%"></i></span></div>
+      <p class="cap-say">${s.all ? 'The ones you know least' : `Your next ${set.length}`}</p>
+      <ul class="cap-set">${set.map(li).join('')}</ul>
+      <div class="row gap cap-go">${btn(`Practise these ${set.length}`, 'startDrill', id, 'primary big')}${btn(`All ${s.ask.length} in one go`, 'drillAll', id, 'ghost big')}</div>
+      <p class="muted">Seven in ten passes. ${rec.stars >= 3 ? '' : 'The third star needs every capital. '}Best so far: ${rec.best || 0}%.${s.same.length ? ` ${s.same.map((c) => esc(capOf(c))).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${s.same.length > 1 ? 'give themselves away, so they are' : 'gives itself away, so it is'} listed but not asked.` : ''}</p>
+      <div class="cap-map">${worldSVG({ key: 'capset-' + id, view: viewFor(view, 0.04), fill: Object.fromEntries([...have].map((cc) => [cc, 'ok'])), pins: s.list.map((c) => ({ at: c.capAt[0], cls: have.has(c.cc) ? 'known' : 'cap', r: 3.4 })), label: `The capitals you have, on the map: ${done} of ${s.ask.length}` })}</div>
+      <details><summary><b>Every capital here</b> (${s.list.length})</summary><ul class="cap-set">${s.list.slice().sort((a, b) => a.name.localeCompare(b.name)).map(li).join('')}</ul></details>
+    </div>`;
+}
 export function viewStop(id) {
   const s = byId[id], k = kid(R.h), w = worldOf(s.world), rec = stopRec(k, id), lv = lvFor(k, id);
   const onRoad = road(k).steps.find((x) => x.stop === id);
   const lvName = ['', 'first look', 'deeper', 'stretch'][lv];
-  return `<section class="stop-page narrow" style="--wt:${w.tint};--wi:${w.ink}">
-    ${pageHead(`${gi(s.glyph)} ${esc(s.title)}`, `${gi(w.glyph)} ${esc(w.name)}`, back('openWorld', w.short, w.id), starRow(rec.stars))}
-    <div class="card learn" id="lesson">
+  const learn = `<div class="card learn" id="lesson">
       <div class="q-head"><p class="ns-hook">${esc(s.hook)}</p>${readBtn('#lesson .ns-hook, #lesson .idea, #lesson .why-line', 'Read the lesson to me')}</div>
       <div class="idea">${s.idea.map((p) => `<p>${p}</p>`).join('')}</div>
       <p class="why-line"><b>Why it matters:</b> ${esc(s.why)}</p>
       ${srcList(s.src)}
-    </div>
-    <div class="card drill-card">
+    </div>`;
+  const prac = isCap(id) ? capCard(id, k, rec, `Practice · ${lvName}${onRoad ? ` · stop ${onRoad.n} on your Level ${k.road.level} road` : ''}`) : `<div class="card drill-card">
       <p class="kicker">Practice · ${lvName}${onRoad ? ` · stop ${onRoad.n} on your Level ${k.road.level} road` : ''}</p>
       <h3>Ten questions</h3>
       <p class="muted">Seven right passes. Best so far: ${rec.best || 0}%.</p>
       ${btn('Start practice', 'startDrill', id, 'primary big')}
-    </div>
+    </div>`;
+  /* a capitals stop is come back to: once tried, the practice is on top and the lesson under it */
+  return `<section class="stop-page narrow" style="--wt:${w.tint};--wi:${w.ink}">
+    ${pageHead(`${gi(s.glyph)} ${esc(s.title)}`, `${gi(w.glyph)} ${esc(w.name)}`, back('openWorld', w.short, w.id), starRow(rec.stars))}
+    ${isCap(id) && rec.runs ? prac + learn : learn + prac}
   </section>`;
 }
 

@@ -27,7 +27,11 @@ export const givesAway = (c) => c.cap.some((n) => stem(n) === stem(c.name) || n.
 export function capitalQ(r, list0, lv) {
   const list = list0.filter((c) => !givesAway(c));
   const pool = levelPool(list, lv).length >= 4 ? levelPool(list, lv) : list;
-  const c = pick(pool, r);
+  return capitalOne(r, pick(pool, r), list0, lv);
+}
+/* the question about ONE capital (capset.js asks a whole continent, one by one); `cap` names it for the child's record */
+export const capitalOne = (r, c, list0, lv) => ({ ...oneQ(r, c, list0.filter((x) => !givesAway(x)), lv), cap: c.cc });
+function oneQ(r, c, list, lv) {
   const others = list.filter((x) => x !== c);
   const note = c.capNote ? ' ' + c.capNote : '';
   if (lv >= 2 && r() < 0.4) {
@@ -82,11 +86,14 @@ const GROUPS = [
   { id: 'oceania', name: 'Oceania', conts: ['Oceania'], glyph: '🦘', hook: 'Australia, New Zealand, and islands scattered across the widest ocean on Earth.' },
 ];
 
+/* every country of a capitals stop, or null for any other stop */
+export const capitalGroup = (stop) => { const g = GROUPS.find((x) => 'cap-' + x.id === stop); return g ? inGroup(g) : null; };
+
 export const STOPS = [
   ...GROUPS.map((g) => ({
     id: 'cap-' + g.id, title: `Capitals of ${g.name}`, glyph: g.glyph, band: '8-10',
     hook: g.hook,
-    idea: [`${g.name}: <b>${inGroup(g).length} countries</b>.`, 'A <b>capital</b> is the city where a country’s government works — its parliament, its leader’s office.', 'It is not always the biggest city: the capital of Australia is Canberra, not Sydney; of Brazil, Brasília, not São Paulo.', 'Start with the countries you have heard of, then add a few each day.'],
+    idea: [`${g.name}: <b>${inGroup(g).length} countries</b>.`, 'A <b>capital</b> is the city where a country’s government works — its parliament, its leader’s office.', 'It is not always the biggest city: the capital of Australia is Canberra, not Sydney; of Brazil, Brasília, not São Paulo.', 'Ten at a time, until you have them all.'],
     why: 'Capitals are where the news of a country is made — you will hear these names all your life.',
     /* a group short of famous countries also asks "tap it on the map" at the first look */
     gen: (r, lv) => { const x = r(), map = lv >= 2 || inGroup(g).filter((c) => FAMOUS.has(c.cc)).length < LV1_MIN; return lv >= 2 && x < 0.12 ? areaOrderQ(r, inGroup(g), lv) : x < 0.56 ? capitalQ(r, inGroup(g), lv) : map ? findCountry(r, inGroup(g), lv) : capitalQ(r, inGroup(g), lv); },

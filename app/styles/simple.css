@@ -43,9 +43,11 @@ html.gs-on #scene{display:none}
 .gs-fbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--g-bg)}
 .gs-x{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:0;background:var(--g-surf);color:var(--g-ink);cursor:pointer}
 .gs-x .ico{width:24px;height:24px}
-.gs-mainf{max-width:1180px;padding-bottom:48px}
+.gs .gs-mainf{max-width:1180px;margin:0 auto;padding-bottom:48px}
 .gs-focus .back[data-arg="home"],.gs-focus .back[data-arg="play"],.gs-focus .back[data-arg="library"]{visibility:hidden}
-.gs-bare .gs-main{max-width:none;padding:0}
+/* the opening screens: no rail, so no room left for one — the page sits in the middle at every size */
+.gs-bare .gs-main{margin:0 auto;max-width:1160px;padding:16px 16px 56px}
+@media (min-width:900px){.gs-bare .gs-main{padding:28px 40px 64px}}
 .gs .demo-bar{position:sticky;top:0;z-index:40}
 @media (min-width:900px){.gs:has(.demo-bar) .gs-rail{top:30px}}
 
@@ -126,3 +128,18 @@ button.gs-card{cursor:pointer}
 .gs .btn{border-radius:14px;font-family:var(--g-font);font-weight:800;box-shadow:none}
 .gs .btn.primary{background:var(--g-acc);color:var(--g-acc-ink);border-color:var(--g-acc)}
 .gs .chip{border-radius:999px}
+.lh-try .opt{justify-content:flex-start;gap:10px;text-align:left}
+
+/* ---- a capitals stop: the whole continent, ten at a time (capset.js) */
+.cap-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.cap-top h3{margin:0}.cap-n{font-size:1.7em;font-weight:900;letter-spacing:-.03em}
+.cap-bar{flex:1;min-width:140px;height:14px;border-radius:7px;background:var(--surface2);overflow:hidden}.cap-bar i{display:block;height:100%;border-radius:7px;background:#3FA648}
+.cap-say{margin:16px 0 8px;font-weight:800}
+.cap-set{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.cap-set li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--surface2);min-width:0}
+.cap-set img{flex:none;border-radius:4px}.cap-set span{min-width:0;flex:1}.cap-set b{display:block;font-size:17px;line-height:1.2;overflow-wrap:anywhere}.cap-set i{font-style:normal;font-size:14px;color:var(--muted)}
+.cap-set .ico{color:#2E8B3A;flex:none}[data-mode="dark"] .cap-set .ico{color:#7BE04E}
+.cap-go{margin-top:16px;flex-wrap:wrap}.cap-map{margin:14px 0}.cap-map .gmap .ct.ok{fill:#5DBB63}
+.cap-card details ul{margin-top:12px}.cap-card summary{cursor:pointer;padding:10px 0}
+@media (max-width:560px){.cap-set{grid-template-columns:1fr 1fr}.cap-set li{padding:8px;gap:8px}.cap-set b{font-size:15px}.cap-set i{font-size:13px}.cap-set img{width:28px;height:21px}.cap-go .btn{width:100%}}
+.cap-card > .muted{margin-top:14px}.cap-card + .learn{margin-top:14px}
+[data-gs-look="dusk"] .stop-page .ns-hook{color:color-mix(in srgb,var(--wi) 45%,#fff)}

@@ -103,17 +103,17 @@ export const stopRec = (k, id) => k.stops[id] || (k.stops[id] = { stars: 0, best
 /* Stars, three per stop, earned only by answers (E9 — reading the lesson earns nothing):
      ★   a drill at 50% or better: on the way
      ★★  a drill at 70% or better — passes this level of the stop
-     ★★★ a drill at 90% or better
+     ★★★ a drill at 90% or better (`full` false holds it back: a capitals stop's third star waits for the whole continent)
    Mastery is re-checked: a stop passed more than REVIEW_DAYS ago is due for REVIEW. A pass
    keeps it; a miss while it is due drops ONE star (never below one) and says so. */
 export const PASS = 0.7, ACE = 0.9, CHECK_PASS = 0.8, REVIEW_DAYS = 28;
 export const reviewDue = (r, now = Date.now()) => !!(r && r.stars >= 2 && r.at && now - r.at > REVIEW_DAYS * 864e5);
-export function scoreRun(k, id, lv, right, total, now = Date.now()) {
+export function scoreRun(k, id, lv, right, total, now = Date.now(), full = true) {
   const r = stopRec(k, id), pct = total ? right / total : 0, due = reviewDue(r, now);
   r.runs++; r.best = Math.max(r.best, Math.round(pct * 100));
   let s = pct >= 0.5 ? 1 : 0;
   if (pct >= PASS) { s = Math.max(s, 2); r.lv[lv] = true; }
-  if (pct >= ACE) s = 3;
+  if (pct >= ACE && full) s = 3;
   const before = r.stars, firstPass = pct >= PASS && before < 2;
   let slipped = false;
   if (due && pct < PASS) { r.stars = Math.max(1, r.stars - 1); slipped = true; r.slipped = (r.slipped || 0) + 1; }

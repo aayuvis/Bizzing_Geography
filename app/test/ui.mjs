@@ -365,8 +365,10 @@ async function run(vp, tag) {
   ok(await page.evaluate(() => { const f = document.querySelector('.bz-home > .bz-foot').getBoundingClientRect(); return [...document.querySelectorAll('.bz-home > :not(.bz-foot):not(style)')].every((el) => el.getBoundingClientRect().bottom <= f.top + 1); }), 'the footer is the last thing on Home');
   ok(/stars · \d+ capitals known/.test(await page.locator('.h-prog').innerText()), 'the ring card says stars and capitals known');
   { const right = await page.evaluate(() => window.__bzg.hourRight());
+    const top0 = await page.evaluate(() => Math.round(document.querySelector('[data-bz=next]').getBoundingClientRect().top + scrollY));
     await page.click(`[data-hourq] .opt[data-arg="${right}"]`); await page.waitForSelector('[data-hourq] .fb.good');
-    ok(await page.locator('[data-hourq] .opt[disabled]').count() === 4, 'a right answer holds, says the place, and the question is answered for the hour'); }
+    ok(await page.locator('[data-hourq] .opt').count() === 0 && (await page.locator('[data-hourq] .fb').innerText()).length > 10, 'a right answer holds, says the place, and the question is answered for the hour');
+    const top1 = await page.evaluate(() => Math.round(document.querySelector('[data-bz=next]').getBoundingClientRect().top + scrollY)); ok(top1 <= top0, `answering it never pushes Continue down (${top0} → ${top1})`); }
   /* the place of the hour opens THAT place (it opened the game's menu) */
   await page.waitForSelector('[data-hourq] .hourq-pin');
   const placeId = (await page.locator('[data-hourq] .hourq-pin').getAttribute('href')).split('/').pop();
@@ -757,6 +759,7 @@ async function run(vp, tag) {
     await page.evaluate(([n, a]) => { window.__bzg.go(n, a); scrollTo(0, 0); }, [nav, arg]); await page.waitForTimeout(120);
     const top = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().top : 1e9; }, sel);
     const h = await page.evaluate(() => innerHeight);
+    if (nav === 'home' && top >= h * (phone ? 0.62 : 0.5)) console.error('    the row above:', await page.evaluate(() => [...document.querySelectorAll('[data-bz=greet],[data-bz=ring],[data-bz=hour]')].map((e) => `${e.dataset.bz} ${Math.round(e.getBoundingClientRect().height)}: ${e.innerText.replace(/\s+/g, ' ')}`)));
     ok(top < h * (phone ? 0.62 : 0.5), `${nav}${arg ? ' ' + arg : ''}: ${what} starts above the fold (${Math.round(top)} of ${h})`);
   }
   await page.evaluate(() => { window.__bzg.go('lib', 'time'); scrollTo(0, 0); }); await page.waitForTimeout(150);
@@ -934,6 +937,18 @@ async function run(vp, tag) {
   await page.click('[data-arg="tradewinds|tab|captain"]'); await page.waitForSelector('.tw-cap');
   ok(await page.locator('.tw-gifts li').count() === 6 && await page.locator('.tw-exps li').count() === 10 && await page.locator('.tw-crew li').count() === 5 && !(await page.locator('.tw-crew img').count()), 'the Captain tab: six gifts, ten expeditions, five crew — named, never drawn');
   await page.waitForTimeout(300); await shot('39-tw-captain');
+
+  /* a capitals stop teaches the whole continent: the ten shown are the ten asked, and the count moves (capset.js) */
+  { await page.evaluate(() => { const B = window.__bzg; B.R.run = null; B.R.ui.medalPop = []; B.R.ui.firstPop = null; B.R.h.parent.tester = true; (B.R.h.kids[0].lib.capitals = {}); B.go('home'); B.fire('openStop', 'cap-asia'); }); await page.waitForSelector('.cap-card');
+    const shown = await page.locator('.cap-card > .cap-set b').allInnerTexts(); await noSideways('capitals stop'); await shot('40-capitals-stop');
+    await page.click('.cap-card [data-act=startDrill]'); await page.waitForSelector('.qcard');
+    const asked = await page.evaluate(() => window.__bzg.R.run.items.map((q) => window.__bzg.byCc[q.cap].cap[0]));
+    ok(shown.length === 10 && asked.length === 10 && asked.every((c) => shown.some((s) => s.includes(c))), `Capitals of Asia: the ten shown are the ten asked (${asked.join(', ')})`);
+    await page.evaluate(() => { const q = window.__bzg.R.run.items[0]; window.__bzg.fire('choose', q.kind === 'map' ? q.ok[0] : q.ans); }); await page.waitForTimeout(100);
+    await page.evaluate(() => { const B = window.__bzg; B.R.run = null; B.R.ui.medalPop = []; B.R.ui.firstPop = null; B.fire('openStop', 'cap-asia'); }); await page.waitForSelector('.cap-card');
+    ok(/^1\b/.test(await page.locator('.cap-n').innerText()), 'one right answer: 1 of 45');
+    await page.click('[data-act=drillAll]'); await page.waitForSelector('.qcard'); ok(await page.evaluate(() => window.__bzg.R.run.items.length) === 45, '“All in one go” asks every capital in Asia');
+    await page.evaluate(() => { const B = window.__bzg; B.R.run = null; B.R.h.parent.tester = false; }); }
 
   /* B6: the back button never leaves the app */
   await page.evaluate(() => window.__bzg.go('home')); await nav('atlas'); await page.waitForSelector('.map-board');
