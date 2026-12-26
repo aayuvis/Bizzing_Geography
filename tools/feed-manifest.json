@@ -1,5 +1,5 @@
 {
- "total": 10560,
+ "total": 10559,
  "byKind": {
   "world": 10,
   "stop": 45,
@@ -17,9 +17,9 @@
   "border": 591,
   "largest": 156,
   "landlocked": 44,
-  "city": 2209,
+  "city": 2210,
   "cityin": 476,
-  "cityway": 1201,
+  "cityway": 1199,
   "contin": 73,
   "contq": 6,
   "oceanq": 5,
@@ -49,7 +49,7 @@
   "7": 1430,
   "8": 1031,
   "9": 1414,
-  "10": 1420,
+  "10": 1419,
   "any": 1021
  },
  "heldBack": [
