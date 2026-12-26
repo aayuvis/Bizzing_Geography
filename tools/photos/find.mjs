@@ -37,18 +37,20 @@ function keep(p, want, name) {
 /* the places to look for: a kind of land a child can read — never a sacred building, never a modern building
    (its architect may hold rights in it). "cc: name | name". The photo's own position decides if it is kept. */
 import { WANT } from './want.mjs';
-/* a country's places in ONE question (fewer, bigger questions is what Commons asks for); a country that gives too little is
-   asked again, place by place, at the end */
-const jobs = Object.entries(WANT).map(([cc, names]) => [cc, names.map((x) => `"${x}"`).join(' OR ')]), few = (cc) => [...found.values()].filter((x) => x.cc === cc).length < 4;
+/* place by place (several places in one question found little), a country with four already is passed over. What was asked is
+   kept beside the candidates, so a stopped search carries on where it was. */
+const few = (cc) => [...found.values()].filter((x) => x.cc === cc).length < 4, DONE = OUT + '.asked';
+const asked = new Set(existsSync(DONE) ? JSON.parse(readFileSync(DONE, 'utf8')) : []);
 const again = Object.entries(WANT).flatMap(([cc, names]) => names.map((name) => [cc, name]));
 if (existsSync(OUT)) for (const c of JSON.parse(readFileSync(OUT, 'utf8'))) found.set(c.id, c);
-console.log('questions to ask:', jobs.length);
+console.log('places to ask about:', again.filter(([cc, name]) => few(cc) && !asked.has(name)).length);
 let n = 0; const T = Date.now();
-for (const [i, [cc, name]] of [...jobs, ...again].entries()) {
-  if (i >= jobs.length ? !few(cc) : found.size && [...found.values()].filter((x) => x.cc === cc).length > 25) continue;   // a caller who gives no contact address may ask 10 times a minute
+for (const [cc, name] of again) {
+  if (asked.has(name) || !few(cc)) continue;
   for (const p of await ask(name)) keep(p, cc, name);
-  if (++n % 5 === 0) { console.log(n, found.size, new Set([...found.values()].map((x) => x.cc)).size, Math.round((Date.now() - T) / 1000) + 's'); writeFileSync(OUT, JSON.stringify([...found.values()])); }
-  await new Promise((f) => setTimeout(f, 7000));
+  asked.add(name); writeFileSync(OUT, JSON.stringify([...found.values()])); writeFileSync(DONE, JSON.stringify([...asked]));
+  if (++n % 5 === 0) console.log(n, found.size, new Set([...found.values()].map((x) => x.cc)).size, Math.round((Date.now() - T) / 1000) + 's');
+  await new Promise((f) => setTimeout(f, 7000));   // a caller who gives no contact address may ask 10 times a minute
 }
 writeFileSync(OUT, JSON.stringify([...found.values()]));
 console.log('done', log, found.size, 'photos in', new Set([...found.values()].map((x) => x.cc)).size, 'countries');
