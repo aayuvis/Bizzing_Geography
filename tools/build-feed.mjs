@@ -47,8 +47,7 @@
 
    HELD BACK, on purpose: Landmarks (LANDMARK_NEEDS_REVIEW), Earth Through Time's steps and maps
    (ERAS_NEED_REVIEW) and the continent histories (HISTORY_NEEDS_REVIEW) — all awaiting a second
-   reader; this build refuses to run if one is cut while its flag is up. Street View places (a
-   third-party request); any question whose answer is a figure (it needs the picture); any map
+   reader; this build refuses to run if one is cut while its flag is up. Any question whose answer is a figure (it needs the picture); any map
    question whose list names its own answer in the text. */
 
 import { writeFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
@@ -467,7 +466,7 @@ export const metaOf = (c) => Object.fromEntries(META.filter((f) => c[f] !== unde
 export function manifest(cards) {
   const by = (f) => cards.reduce((a, c) => ((a[f(c)] = (a[f(c)] || 0) + 1), a), {});
   return { total: cards.length, byKind: by((c) => c.kind), byLevel: by((c) => c.level ?? 'any'),
-    heldBack: ['Landmarks (awaiting a second reader)', 'Earth Through Time (awaiting a second reader)', 'Continent histories (awaiting a second reader)', 'Street View places (third-party photos)', 'questions answered by a figure', 'map questions whose list names the answer'] };
+    heldBack: ['Landmarks (awaiting a second reader)', 'Earth Through Time (awaiting a second reader)', 'Continent histories (awaiting a second reader)', 'questions answered by a figure', 'map questions whose list names the answer'] };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

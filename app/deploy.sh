@@ -60,11 +60,6 @@ fi
 # The full suite (npm test, npm run check) runs before every commit, in the one chat that deploys
 # (the owner, 3 Oct 2026) — rerunning it here cost ten minutes per deploy and caught nothing new.
 # The gatekeeper above and the file count below still run: seconds, and they guard the live site.
-# Real photos in GeoGuesser: a Google Maps key, restricted by HTTP referrer to
-# aayuvis.github.io, lives OUTSIDE the repo at $GMAPS_KEY_FILE (default
-# /root/.gmapskey). With no key the build simply has no real-photo deck.
-KEYF="${GMAPS_KEY_FILE:-/root/.gmapskey}"
-if [ -f "$KEYF" ]; then export VITE_GMAPS_KEY="$(tr -d '[:space:]' < "$KEYF")"; echo "real photos: key found"; else echo "real photos: no key at $KEYF — building without the photo deck"; fi
 npm run build
 touch build/.nojekyll
 

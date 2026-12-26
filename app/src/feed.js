@@ -3,7 +3,7 @@
    The family's engine (bizzing-feed.js, vendored byte for byte) ranks; this file only tells it
    what this child is doing. The cards are cut at build time by tools/build-feed.mjs from the
    app's own corpus (data/feed.js, loaded lazily by #/feed). Everything here happens on the
-   device; nothing is sent anywhere — and no card loads a Street View photo: every picture is
+   device; nothing is sent anywhere, and every picture is
    one of the app's own paintings or flags.
 
      level      the child's road (levels.js) — the engine builds now / review / next / any from it

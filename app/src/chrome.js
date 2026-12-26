@@ -16,7 +16,6 @@ import { worldOpen, WORLD_PRICE, FREE_WORLDS } from './bizzing-avatars.js';
 import { MEDALS, earned, medallion, SHOP, shopOf, PIN_PATH, shipSwatch } from './rewards.js';
 import { STICKERS, byStk, inbox, sentToday, PER_DAY } from './stickers.js';
 import { worldSVG } from './map.js';
-import { GKEY } from './photos.js';
 import { missDue, missCount } from './mistakes.js';
 import { shell as famShell } from './bizzing-shell.js';
 import { deckHTML, cardHTML, card as avCardData, PACK_COL } from './avatar-cards.js';
@@ -346,7 +345,7 @@ export const FOOT = () => `Bizzing Geography · part of the Bizzing family with
     <a href="https://aayuvis.github.io/bizzingindia.com/" rel="noopener">Bizzing India</a>,
     <a href="https://aayuvis.github.io/bizzingfinance/" rel="noopener">Bizzing Finance</a> and
     <a href="https://aayuvis.github.io/Bizzing-Maths/" rel="noopener">Bizzing Maths</a>
-    · No ads, no tracking, no accounts. ${GKEY && R.h.parent.streetview ? 'Where on Earth?’s real photos load from Google Street View (a grown-up can switch them off); nothing about your child is sent.' : 'Nothing leaves this device.'} Maps: Natural Earth (India’s depiction). Music composed in code for Bizzing. <a href="#/privacy">Privacy</a>`;
+    · No ads, no tracking, no accounts. Nothing leaves this device. Maps: Natural Earth (India’s depiction). Music composed in code for Bizzing. <a href="#/privacy">Privacy</a>`;
 /* nor over a swipe card half way through a round */
 const midCards = (k) => R.ui.nav === 'swipe' && !!k.swipe && k.swipe.at < (k.swipe.cards || []).length;
 export function shell(body, { home = false, stage = false } = {}) {

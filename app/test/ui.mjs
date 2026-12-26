@@ -436,7 +436,6 @@ async function run(vp, tag) {
   // Where on Earth?: the picture fills the stage, the map is an inset; open it, pin by tap and by drag, confirm
   await page.evaluate(() => window.__bzg.go('lib', 'geoguess'));
   await page.click('[data-arg="geoguess|start"]'); await page.waitForSelector('.wo');
-  ok(await page.evaluate(() => window.__bzg.R.ui.lib.geoguess.g.cards.every((c) => c.k === 'painted')), 'with no Maps key built in, a round is all paintings');
   { const st = await page.locator('.wo').boundingBox(), m = await page.locator('.wo-map .gmap').boundingBox();
     ok(m.width * m.height < st.width * st.height * 0.2, `the map starts as a small inset (${Math.round(m.width)}×${Math.round(m.height)} on a ${Math.round(st.width)}×${Math.round(st.height)} picture)`);
     const vh = await page.evaluate(() => innerHeight);
@@ -961,8 +960,8 @@ async function run(vp, tag) {
 
   await page.fill('#pin', '1234'); await page.click('[data-act=gate]'); await page.waitForSelector('.report');
   await shot('14-grownups'); await noSideways('grown-ups');
-  ok(await page.evaluate(() => [...document.querySelectorAll('[data-act=tester], [data-act=streetview]')].map((i) => i.closest('label')).every((l) => l && l.getBoundingClientRect().width > 240)), 'grown-ups settings: every switch label has room to read (was squeezed into 50px)');
-  ok(await page.evaluate(() => [...document.querySelectorAll('[data-act=tester], [data-act=streetview]')].map((i) => i.closest('label')).every((l) => { const t = l.querySelector(':scope > span'); return t && l.children.length === 2 && t.getBoundingClientRect().width > 0.75 * l.getBoundingClientRect().width; })), 'grown-ups settings: each label is one block of words, not split into columns');
+  ok(await page.evaluate(() => [...document.querySelectorAll('[data-act=tester]')].map((i) => i.closest('label')).every((l) => l && l.getBoundingClientRect().width > 240)), 'grown-ups settings: every switch label has room to read (was squeezed into 50px)');
+  ok(await page.evaluate(() => [...document.querySelectorAll('[data-act=tester]')].map((i) => i.closest('label')).every((l) => { const t = l.querySelector(':scope > span'); return t && l.children.length === 2 && t.getBoundingClientRect().width > 0.75 * l.getBoundingClientRect().width; })), 'grown-ups settings: each label is one block of words, not split into columns');
   ok(await page.evaluate((W) => [...document.querySelectorAll('[data-bz=bar] button, [data-bz=bar] a')].filter((b) => b.offsetParent).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= W; }), W), 'the top bar fits the device: every button, the lock included, is whole on screen');
   ok((await page.locator('.report').innerText()).includes('Ahana'), 'the grown-ups page reports the child');
   ok(await page.locator('.report .rc3 section').count() === 3 && /Time[\s\S]*Progress[\s\S]*Mastery/.test(await page.locator('.report .rc3').innerText()), 'the report card is Time · Progress · Mastery');

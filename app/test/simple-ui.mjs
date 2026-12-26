@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync, existsSync, symlinkSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { POSTCARDS } from '../src/data/postcards.js';
 import { newHousehold, newKid } from '../src/model.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
@@ -78,9 +79,11 @@ async function run(vp, tag, mode) {
   await page.evaluate(() => { const k = window.__bzg.R.h.kids[0]; k.stops['eight-points'] = { stars: 2, best: 80, learned: false, runs: 1, lv: { 1: true }, at: Date.now() }; });
   await tab('home'); ok(await lead() === 'openSwipe', `${tag} Today, once a stop is walked: the swipe cards lead (${await lead()})`);
   /* the cards: twelve, by key, touch and drag; nothing cut; a question's picture never lights its country before the answer */
+  const hourId = (await page.locator('.gs-pile img').getAttribute('src')).match(/(pc-[a-z-]+)/)[1], hourFor = POSTCARDS.find((p) => p.id === hourId).band;
   await page.locator('.gs-pile .gs-btn.main').click(); await page.waitForSelector('.sw-top', { timeout: 20000 }); await page.waitForTimeout(200);
   ok(await page.locator('.gs-tab:visible').count() === 0 && await page.locator('.gs-x').count() === 1 && await page.locator('.sw-edge i').count() === 12, `${tag} cards: the window is theirs, one X, twelve marks`);
-  ok(/Place of the hour · a painting, not a photo/.test(await page.locator('.sw-tag').first().innerText()), `${tag} cards: the first is the place of the hour, and says it is a painting`);
+  /* the hour's place opens the pile when it is for this child's age (an 8–10 here); one kept for 11–14 stays out of it */
+  ok(/Place of the hour · a painting, not a photo/.test(await page.locator('.sw-tag').first().innerText()) === (hourFor !== '11-14'), `${tag} cards: the first is the place of the hour, and says it is a painting (it is for ${hourFor})`);
   let asked = 0, right = 0; const ok0 = (await st()).k.days, base = Object.values(ok0).reduce((a, d) => a + (d.ok || 0), 0);
   for (let i = 0; i < 12; i++) {
     const at = (await st()).k.swipe.at; ok(at === i, `${tag} cards: card ${i + 1} is on top (${at})`);

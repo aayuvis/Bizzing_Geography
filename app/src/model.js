@@ -58,7 +58,7 @@ export function rankOf(xp) {
 
 /* ---------------------------------------------------------------- kids */
 
-export function newHousehold() { return { v: 6, kids: [], active: null, parent: { pin: null, tester: false, streetview: true, plan: 'free' } }; }
+export function newHousehold() { return { v: 6, kids: [], active: null, parent: { pin: null, tester: false, plan: 'free' } }; }
 
 export function newKid(name, band, avatar) {
   return {

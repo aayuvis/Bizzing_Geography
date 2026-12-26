@@ -2,7 +2,7 @@
 
    · checkShell returns [] with the new tab count (My Feed the LAST tab), light and dark;
    · #/feed: about twenty cards then the finished card, nothing sideways at 390px, no third-party
-     request (no Street View in the feed), and only the card groups its session uses are loaded;
+     request, and only the card groups its session uses are loaded;
    · every word on a card passes contrast in all six worlds, by day and by night;
    · a question answers by keyboard AND by touch; a right answer pays one coin, once; a wrong one
      holds, names the right answer, and waits for Continue; j/k move card to card;

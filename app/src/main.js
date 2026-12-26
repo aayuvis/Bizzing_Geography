@@ -27,7 +27,6 @@ import { gameTile } from './games/tile.js';
 import { bindMaps, restoreMaps, zoomMap, resetMap } from './mapui.js';
 import { shapeName, project, regionsReady } from './map.js';
 import { regionsOf } from './library/states.js';
-import { GKEY, photosOn } from './photos.js';
 import { THEMES, themeOf, isTheme, applyTheme, syncThemeColor } from './themes.js';
 import { syncScene } from './scenes.js';
 import * as X from './expeditions.js';
@@ -80,7 +79,6 @@ function libCtx(id) {
   const data = k.lib[id] || (k.lib[id] = {});
   return {
     id, kid: k, band: k.band, ui, data, save, render, toast, sfx, confetti, say,
-    photos: photosOn(R.h), photosReady: !!GKEY,
     tick: (right) => { tick(k, right, right ? xpFor(k, id) : 0); if (right) earn('right'); save(); },
     known: () => bonus(k, 'known'),             // a capital or flag just became known (two different days)
     earn: (why) => earn(why),
@@ -749,24 +747,6 @@ bindMaps(root, mapTap);
   root.addEventListener('pointercancel', () => { sw = null; });
 }
 
-/* Where on Earth: drag the photo to look around (it slides with the finger,
-   then turns by as much as it was dragged, in 15° steps) */
-{
-  let d = null;
-  root.addEventListener('pointerdown', (e) => {
-    const v = e.target.closest && e.target.closest('[data-wo-drag]'); if (!v || v.scrollWidth > v.clientWidth + 4) return;   // a phone scrolls it natively
-    d = { x: e.clientX, v, w: v.getBoundingClientRect().width, id: e.pointerId };
-    try { v.setPointerCapture(e.pointerId); } catch (_) {}
-  });
-  root.addEventListener('pointermove', (e) => { if (d && e.pointerId === d.id) d.v.style.transform = `translateX(${e.clientX - d.x}px)`; });
-  const up = (e) => {
-    if (!d || e.pointerId !== d.id) return;
-    const dx = e.clientX - d.x, turn = Math.round((-dx / d.w) * 180 / 15) * 15; d.v.style.transform = ''; d = null;
-    if (turn) fire('lib', 'geoguess|turn|' + turn);
-  };
-  root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
-}
-
 /* welcome */
 on('obStart', () => { R.ui.draft.step = 0; render(); });
 on('obNext', () => { const d = R.ui.draft; if (d.step === 0 && !d.name.trim()) return; d.step++; sfx.click && sfx.click(); render(); scrollTo(0, 0); });
@@ -856,7 +836,6 @@ on('gate', () => {
 on('cert', (a) => { if (!R.ui.gate) return; const [kid1, cid] = String(a).split('|'), k = R.h.kids.find((x) => x.id === kid1); const c = k && certificatesOf(k).find((x) => x.id === cid); if (c) shareCertificate(k, c).then((how) => toast(how === 'shared' ? 'Shared.' : 'Saved as a picture.')); });
 on('feedToggle', () => { if (!R.ui.gate) return; R.h.parent.feedOff = !R.h.parent.feedOff; save(); render(); });
 on('tester', () => { R.h.parent.tester = !R.h.parent.tester; save(); render(); });
-on('streetview', () => { if (!GKEY) return; R.h.parent.streetview = !R.h.parent.streetview; R.ui.lib = {}; save(); render(); });
 on('testerOff', () => { R.h.parent.tester = false; save(); render(); });
 on('backup', () => {
   const b = new Blob([Store.exportBlob(R.h)], { type: 'application/json' });
@@ -897,11 +876,6 @@ bindShell({
 let holdT = null, holdFired = false;
 addEventListener('pointerdown', (e) => { if (!e.target.closest('[data-bz=theme]')) return; holdT = setTimeout(() => { holdFired = true; fire('themes'); }, 600); }, true);
 addEventListener('pointerup', () => clearTimeout(holdT), true);
-/* a Street View photo with no imagery answers 404: swap in another place, uncounted */
-root.addEventListener('error', (e) => {
-  const t = e.target;
-  if (t && t.tagName === 'IMG' && t.dataset.sv && !t.dataset.gone) { t.dataset.gone = '1'; fire('lib', 'geoguess|skip|' + t.dataset.sv); }
-}, true);
 let inT = null;
 root.addEventListener('input', (e) => {
   const t = e.target;

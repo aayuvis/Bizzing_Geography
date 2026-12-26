@@ -16,7 +16,7 @@
 
 const KEY = 'bzg_household';
 const DEV = 'bzg_device';
-export const SCHEMA = 7;
+export const SCHEMA = 8;
 
 import { hash } from './rand.js';
 /* The PIN is kept hashed (family standard §15). It is a deterrent, not security: anyone who
@@ -56,6 +56,8 @@ const STEPS = {
          slot; a child who wore the bear now wears Shelly — Commons are everyone's, so nothing is lost
          that was bought. */
   6: (h) => { h.v = 7; (h.kids || []).forEach((k) => { if (k.avatar === 'backpackbear') k.avatar = 'shelly'; k.owned = (k.owned || []).filter((x) => x !== 'backpackbear'); }); return h; },
+  /* v8: Street View is gone (Google's terms forbid it in anything made for children), and so is its switch. */
+  7: (h) => { h.v = 8; if (h.parent) delete h.parent.streetview; return h; },
   4: (h) => { h.v = 5; (h.kids || []).forEach((k) => { k.shop = k.shop || { owned: ['pin:dot', 'frame:plain'], pin: 'dot', frame: 'plain' }; k.medals = k.medals || {}; k.medalsQuiet = true; }); return h; },
 };
 

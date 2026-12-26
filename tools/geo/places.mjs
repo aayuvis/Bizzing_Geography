@@ -11,11 +11,7 @@
    towns first, and no two places within 20 km. So India, Brazil and the US
    are well covered without drowning out Kenya or Laos.
 
-   Output: app/src/data/places.js. Whether Google has Street View imagery at
-   a place is NOT decided here — tools/geo/verify-streetview.mjs asks
-   Google's free metadata endpoint, once a key exists, and writes
-   app/src/data/sv-ok.js. Until then the game still works: a place with no
-   imagery answers 404 and is skipped, never counted.
+   Output: app/src/data/places.js — the cities of the search, the Map Explorer and My Feed.
 
      NE=… node places.mjs */
 import fs from 'node:fs';

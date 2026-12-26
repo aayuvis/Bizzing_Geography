@@ -67,7 +67,7 @@ for (const c of FEED) {
   const k = c.src + '|' + c.kind + '|' + c.title + '|' + (c.body || '') + '|' + (c.play ? c.play.q + '|' + c.play.opts.join('|') : '');
   ok(!keys.has(k), `${where}: a duplicate`); keys.add(k);
   if (c.art) ok(!/^https?:|^\/\//.test(c.art) && existsSync(PUB + c.art), `${where}: its picture is the app's own (${c.art})`);
-  ok(!/^(landmark|era|history|streetview|place):/.test(c.src), `${where}: nothing held for review, no Street View place`);
+  ok(!/^(landmark|era|history|place):/.test(c.src), `${where}: nothing held for review`);
   if (c.play) {
     const o = c.play.opts;
     ok(o.length >= 2 && new Set(o).size === o.length && o.every((x) => String(x).trim()), `${where}: distinct options`);

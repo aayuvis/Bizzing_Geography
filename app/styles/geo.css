@@ -290,17 +290,11 @@
 .wo{position:relative;height:clamp(400px,calc(100dvh - 190px),860px);border-radius:var(--r-lg);overflow:hidden;background:#15181c;box-shadow:var(--sh-raised);isolation:isolate}
 .wo-view{position:absolute;inset:0;display:flex;user-select:none;-webkit-user-select:none}
 .wo-view img{display:block;height:100%;min-width:0}
-.wo-view.photo{touch-action:pan-y;cursor:grab;transition:transform .15s ease-out}
-.wo-view.photo:active{cursor:grabbing;transition:none}
-.wo-view.photo img{flex:1 1 0;width:50%;object-fit:cover;background:#22262b}
 .wo-view.painted img{position:absolute;inset:0;width:100%;object-fit:contain}
 .wo-view.painted img.wo-bg{object-fit:cover;filter:blur(22px) brightness(.7);transform:scale(1.1)}
 .wo-hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:2}
 .wo-chip{background:rgba(20,22,26,.72);color:#fff;padding:6px 12px;border-radius:var(--r-pill);font-size:var(--fs-label);font-weight:650;backdrop-filter:blur(6px)}
 .wo-score{font-variant-numeric:tabular-nums}
-.wo-turn{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:46px;height:64px;border:0;border-radius:12px;background:rgba(20,22,26,.55);color:#fff;font-size:34px;line-height:1;cursor:pointer}
-.wo-turn:hover,.wo-turn:focus-visible{background:rgba(20,22,26,.8)}
-.wo-turn.l{left:10px}.wo-turn.r{right:10px}
 .wo-map{position:absolute;right:14px;bottom:14px;z-index:3;width:300px;display:flex;flex-direction:column;gap:6px;transition:width .2s ease}
 .wo-map .gmap{border-radius:12px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.85);background:var(--sea)}
 .wo-open{position:absolute;inset:0 0 auto 0;aspect-ratio:2/1;border:0;border-radius:12px;background:rgba(0,0,0,.12);cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding:8px}
@@ -317,17 +311,14 @@
 .wo.res .wo-map .gmap svg{width:100%;height:100%}
 :root .wo .card.wo-res,:root[data-theme] .wo .card.wo-res{position:absolute;right:14px;top:14px;bottom:14px;width:min(36%,380px);margin:0;overflow:auto;z-index:3}
 .wo.res .wo-hud{left:auto}
-.wo.res .wo-turn{display:none}
 @media (max-width:760px){
   .wo{height:auto;aspect-ratio:1/1;max-height:calc(100dvh - 210px);min-height:340px;border-radius:14px}
   /* the picture keeps its own shape at full height and scrolls sideways under the finger */
-  .wo-view.photo,.wo-view.painted{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x pan-y;cursor:default;transition:none}
+  .wo-view.painted{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x pan-y;cursor:default;transition:none}
   .wo-view::-webkit-scrollbar{display:none}
-  .wo-view.photo img{flex:none;width:auto;aspect-ratio:640/400;object-fit:fill}
   .wo-view.painted img{position:static;flex:none;width:auto;height:100%;aspect-ratio:16/9;object-fit:fill}
   .wo-view.painted img.wo-bg{display:none}
   .wo-tip{display:none}
-  .wo-turn{width:38px;height:54px;font-size:28px}
   .wo-map{width:132px;right:10px;bottom:10px}
   .wo-map .wo-guess{font-size:13px;padding:6px 8px}
   .wo.big:not(.res) .wo-map{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;z-index:36}
