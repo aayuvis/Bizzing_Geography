@@ -44,9 +44,11 @@ const asked = new Set(existsSync(DONE) ? JSON.parse(readFileSync(DONE, 'utf8')) 
 const again = Object.entries(WANT).flatMap(([cc, names]) => names.map((name) => [cc, name]));
 if (existsSync(OUT)) for (const c of JSON.parse(readFileSync(OUT, 'utf8'))) found.set(c.id, c);
 console.log('places to ask about:', again.filter(([cc, name]) => few(cc) && !asked.has(name)).length);
+/* MORE=ZA,PE: go on asking about these, whatever they have (what they have may all be birds) */
+const MORE = new Set((process.env.MORE || '').split(',').filter(Boolean));
 let n = 0; const T = Date.now();
 for (const [cc, name] of again) {
-  if (asked.has(name) || !few(cc)) continue;
+  if (asked.has(name) || (MORE.size ? !MORE.has(cc) : !few(cc))) continue;
   for (const p of await ask(name)) keep(p, cc, name);
   asked.add(name); writeFileSync(OUT, JSON.stringify([...found.values()])); writeFileSync(DONE, JSON.stringify([...asked]));
   if (++n % 5 === 0) console.log(n, found.size, new Set([...found.values()].map((x) => x.cc)).size, Math.round((Date.now() - T) / 1000) + 's');
