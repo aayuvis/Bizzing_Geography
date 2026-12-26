@@ -37,8 +37,9 @@ def build(cand):
         im = Image.open(raw).convert('RGB'); im.thumbnail((1280, 960), Image.LANCZOS); fid = f"ph-{c['cc'].lower()}-{pid}"; q = 78
         while True:
             im.save(f'{out}/{fid}.webp', quality=q, method=6)
-            if os.path.getsize(f'{out}/{fid}.webp') < 230e3 or q <= 50: break
-            q -= 7
+            if os.path.getsize(f'{out}/{fid}.webp') < 260e3: break
+            if q > 57: q -= 7
+            else: im = im.resize((round(im.width * .88), round(im.height * .88)), Image.LANCZOS)   # leaves and grass: smaller, not muddier
         rows.append(dict(id=fid, cc=c['cc'], n=name, at=c['at'], by=c['by'], lic=c['lic'], page=c['page'], licUrl=c['licUrl'], title=c['title']))
     keep = {r['id'] + '.webp' for r in rows}
     for f in os.listdir(out):
