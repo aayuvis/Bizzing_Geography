@@ -5,7 +5,7 @@
    CC BY-SA); and with the camera's own position, which must fall inside one of the 195 on OUR map.
    It writes candidates only. A person or agent LOOKS at every one before pick.py keeps it (see pick.json).
      node tools/photos/find.mjs <out.json>            asks Commons one question at a time */
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { byCc } from '../../app/src/geo.js';
 import { countryAt } from '../../app/src/map.js';
 const OUT = process.argv[2] || 'candidates.json', API = 'https://commons.wikimedia.org/w/api.php';
@@ -16,7 +16,7 @@ const CONTESTED = [[32.2, 37.6, 72.4, 80.6], [44.2, 46.3, 32.4, 36.7], [31.2, 33
 const contested = ([a, b]) => CONTESTED.some(([s, n, w, e]) => a > s && a < n && b > w && b < e);
 const found = new Map(), log = { asked: 0, failed: 0 };
 async function ask(name) {
-  const q = new URLSearchParams({ action: 'query', format: 'json', maxlag: '5', generator: 'search', gsrnamespace: '6', gsrlimit: '12', prop: 'imageinfo|coordinates', colimit: '50', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '640',
+  const q = new URLSearchParams({ action: 'query', format: 'json', maxlag: '5', generator: 'search', gsrnamespace: '6', gsrlimit: '50', prop: 'imageinfo|coordinates', colimit: '50', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '640',
     gsrsearch: `${name} filemime:jpeg filew:>1600 haswbstatement:P6731=Q63348069|P6731=Q63348049|P6731=Q63348040` });
   for (let t = 0; t < 12; t++) {
     const r = await fetch(`${API}?${q}`, { headers: { 'User-Agent': 'open-photo-finder/1.0 (educational; one request at a time)' }, signal: AbortSignal.timeout(20000) }).catch(() => null);
@@ -37,10 +37,15 @@ function keep(p, want, name) {
 /* the places to look for: a kind of land a child can read — never a sacred building, never a modern building
    (its architect may hold rights in it). "cc: name | name". The photo's own position decides if it is kept. */
 import { WANT } from './want.mjs';
-const jobs = Object.entries(WANT).flatMap(([cc, names]) => names.map((name) => [cc, name]));
+/* a country's places in ONE question (fewer, bigger questions is what Commons asks for); a country that gives too little is
+   asked again, place by place, at the end */
+const jobs = Object.entries(WANT).map(([cc, names]) => [cc, names.map((x) => `"${x}"`).join(' OR ')]), few = (cc) => [...found.values()].filter((x) => x.cc === cc).length < 4;
+const again = Object.entries(WANT).flatMap(([cc, names]) => names.map((name) => [cc, name]));
+if (existsSync(OUT)) for (const c of JSON.parse(readFileSync(OUT, 'utf8'))) found.set(c.id, c);
 console.log('questions to ask:', jobs.length);
 let n = 0; const T = Date.now();
-for (const [cc, name] of jobs) {   // a caller who gives no contact address may ask 10 times a minute
+for (const [i, [cc, name]] of [...jobs, ...again].entries()) {
+  if (i >= jobs.length ? !few(cc) : found.size && [...found.values()].filter((x) => x.cc === cc).length > 25) continue;   // a caller who gives no contact address may ask 10 times a minute
   for (const p of await ask(name)) keep(p, cc, name);
   if (++n % 5 === 0) { console.log(n, found.size, new Set([...found.values()].map((x) => x.cc)).size, Math.round((Date.now() - T) / 1000) + 's'); writeFileSync(OUT, JSON.stringify([...found.values()])); }
   await new Promise((f) => setTimeout(f, 7000));
