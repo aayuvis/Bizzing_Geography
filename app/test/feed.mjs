@@ -58,6 +58,8 @@ const byLevel = {}; let agnostic = 0;
 const keys = new Set();
 ok(FEED.every(Boolean) && Object.keys(BODY).length === INDEX.length, 'every card in the index has its words in a group, and no group holds a stray');
 INDEX.forEach((x, i) => { const c = FEED[i]; ok(c && x.g === groupOf(c) && JSON.stringify({ ...metaOf(c), g: x.g }) === JSON.stringify(x), `${x.id}: the index says what the card says, and its group is its road`); });
+/* the hour's place opens the swipe pile, so every painted place must have its card (Guilin and the tea hills were once dropped as near-duplicates) */
+for (const p of POSTCARDS) ok(INDEX.some((x) => x.id === 'p-' + p.id), `${p.id}: a painted place has its card`);
 const gens = {};
 for (const c of FEED) {
   const where = `${c.id} (${c.src})`;

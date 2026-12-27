@@ -1,5 +1,5 @@
 {
- "total": 10558,
+ "total": 10560,
  "byKind": {
   "world": 10,
   "stop": 45,
@@ -37,7 +37,7 @@
   "stateq": 185,
   "rank": 9,
   "ocean": 5,
-  "where": 40
+  "where": 42
  },
  "byLevel": {
   "1": 497,
@@ -50,7 +50,7 @@
   "8": 1031,
   "9": 1414,
   "10": 1417,
-  "any": 1021
+  "any": 1023
  },
  "heldBack": [
   "Landmarks (awaiting a second reader)",

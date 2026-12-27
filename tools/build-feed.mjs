@@ -402,11 +402,15 @@ export function build() {
   /* the explorer ranks' checked facts, and the oceans' — each with the sources the app names */
   RANKS.forEach((r, i) => add({ id: 'r-' + i, kind: 'rank', topics: ['rank'], src: 'rank:' + i, title: `Explorer rank ${i + 1}: ${r.n}`, badge: B('Explorer rank'), body: r.why, source: 'Checked in: ' + RANK_SRC.join(' · '), route: '#/me', cta: 'My explorer card' }));
   for (const o of OCEANS) add({ id: 'o-' + o.id.toLowerCase(), kind: 'ocean', level: firstLevel('five-oceans'), topics: ['stop:five-oceans'], src: 'ocean:' + o.id, title: `The ${o.id} Ocean`, badge: B('Ocean'), body: o.blurb, source: 'Checked in: ' + OCEAN_SRC.join(' · '), route: '#/stop/five-oceans', cta: 'Open “Five oceans”' });
+  const pcWords = [];   // two paintings with nearly the same four names read as one card and the later was dropped: it draws again
   for (const p of POSTCARDS) {
     const c = byCc[p.cc]; if (!c) continue;
-    const wrong = shuffle(QUIZ.filter((x) => x.cont !== c.cont && FAMOUS.has(x.cc)), seeded('feedpc|' + p.id)).slice(0, 3).map((x) => x.name);
+    const q = 'Which country is this painting of?', said = (w) => words({ body: 'A painting, not a photo.', play: { q, opts: [c.name, ...w] } });
+    let wrong, W, n = 0;
+    do wrong = shuffle(QUIZ.filter((x) => x.cont !== c.cont && FAMOUS.has(x.cc)), seeded('feedpc|' + p.id + (n ? '|' + n : ''))).slice(0, 3).map((x) => x.name), W = said(wrong); while (pcWords.some((x) => jaccard(x, W) >= NEAR) && ++n < 50);
+    pcWords.push(W);
     add({ id: 'p-' + p.id, kind: 'where', bands: bandsFrom(p.band), topics: ['tool:geoguess', 'cont:' + c.cont, 'cc:' + c.cc], src: 'postcard:' + p.id, title: 'Where on Earth is this?', badge: B('Where on Earth?'), body: 'A painting, not a photo.', art: art(`art/${p.id}.webp`),
-      play: { q: 'Which country is this painting of?', opts: [c.name, ...wrong], after: `${p.place}. The clues: ${p.clues.join('; ')}.` }, route: '#/place/' + p.id, cta: 'Pin it on the map' });
+      play: { q, opts: [c.name, ...wrong], after: `${p.place}. The clues: ${p.clues.join('; ')}.` }, route: '#/place/' + p.id, cta: 'Pin it on the map' });
   }
 
   /* the top-up: a road short of TOP_UP takes more of its OWN steps' questions, step by step in turn */
