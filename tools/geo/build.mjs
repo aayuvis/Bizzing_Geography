@@ -97,6 +97,8 @@ const CAP_NAME = {
   PS: ['Ramallah'],
   /* The capital moved from Malabo by presidential decree in January 2026 (africanews.com, 5 Jan 2026); the source list is older. */
   GQ: ['Ciudad de la Paz'],
+  /* Eswatini: administrative, and legislative and royal. The source list carries only the second. */
+  SZ: ['Mbabane', 'Lobamba'],
   /* the spelling most atlases now use */
   MN: ['Ulaanbaatar'],
 };
@@ -108,6 +110,7 @@ const CAP_NOTE = {
   NL: 'Amsterdam is the capital in the constitution; the government sits in The Hague.',
   MY: 'Kuala Lumpur is the capital; the government has moved much of its work to Putrajaya.',
   GQ: 'Ciudad de la Paz, on the mainland, became the capital in January 2026; before that it was Malabo, on the island of Bioko.',
+  SZ: 'Eswatini has two: Mbabane, where the government works, and Lobamba, where parliament meets and the royal family lives.',
   CI: 'Yamoussoukro is the official capital; Abidjan is the biggest city and where most government work happens.',
 };
 
