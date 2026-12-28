@@ -223,3 +223,4 @@ button.gs-stat{border:0;text-align:left;color:inherit;cursor:pointer}
 .gs .cz-hero{background:var(--g-surf);color:var(--g-ink);border-radius:22px}.gs .cz-hero *{text-shadow:none}.gs .cz-kick,.gs .cz-kick2,.gs .cz-stat span{font:700 14px/1.3 var(--g-font);letter-spacing:0;text-transform:none;color:var(--g-muted)}.gs .cz-say{color:inherit}
 .gs .cz-mbar{background:var(--g-surf2)}.gs .cz-mbar i{background:var(--g-acc)}.gs .cz-stat{background:var(--g-surf2)}.gs .cz-stat b{color:var(--g-ink)}
 .gs .card:not(.pc-card){background-image:none!important}.gs .cz-grid:not(:has(.cz-detail)){grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}.gs .cz-grid:not(:has(.cz-detail))>:not(.card){display:contents}
+.rd-find{position:relative;text-align:center;margin:0;padding:4px 0 20px}

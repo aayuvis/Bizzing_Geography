@@ -33,7 +33,9 @@ import * as X from './expeditions.js';
 import { APP, trackActivity, trackMilestone, familyOff, earn as famEarn, spend, balance as famBalance } from './family.js';
 import { xpFor, bonus, newMedals, SHOP, shopOf } from './rewards.js';
 import { sendSticker, byStk, markSeen } from './stickers.js';
-import { nextStep } from './next.js';
+import { nextStep, nextStopId } from './next.js';
+import { LEVELS } from './levels.js';
+import { newPlace, placeQuestion, placeAnswer, placeKid, placing, gapsOf } from './place.js';
 import { demoHousehold } from './demo.js';
 import { expeditionById } from './data/expeditions.js';
 import { hintFor, hint2 } from './hints.js';
@@ -414,17 +416,22 @@ function answer(given) {
   run.results.push({ right });
   const hinted = !!(run.hints || {})[run.i];
   if (k && run.kind !== 'trial') {
-    const src = run.kind === 'drill' ? run.stop : run.kind === 'lib' ? run.lib : run.kind === 'sprint' ? 'exp:' + run.exp : run.kind;
+    const place = run.kind === 'place', src = run.kind === 'drill' ? run.stop : run.kind === 'lib' ? run.lib : run.kind === 'sprint' ? 'exp:' + run.exp : run.kind;
     /* a hint halves the reward: the answer still counts, but a hinted right one pays no coin and no rank */
-    tick(k, right, right && !hinted ? xpFor(k, src, run.kind === 'drill' ? { stop: run.stop, lv: run.lv } : {}) : 0);
-    if (right && !hinted) run.coins = (run.coins || 0) + earn('right', true);
+    tick(k, right, right && !hinted && !place ? xpFor(k, src, run.kind === 'drill' ? { stop: run.stop, lv: run.lv } : {}) : 0);
+    if (right && !hinted && !place) run.coins = (run.coins || 0) + earn('right', true);
     /* the mistakes deck (F3): a miss is kept, with its picture, and comes back after a gap */
     /* a capital is one record, wherever it is asked */
     if (q.cap) capRecord(k, q.cap, right);
     if (q.missKey) { const r2 = right ? missRight(k, q.missKey) : missWrong(k, q.missKey); run.fb.deck = r2; }
-    else if (!right) missAdd(k, q, q.from || (run.kind === 'drill' && byId[run.stop] ? byId[run.stop].title : run.title));
+    else if (!right && !place) missAdd(k, q, q.from || (run.kind === 'drill' && byId[run.stop] ? byId[run.stop].title : run.title));
     /* the first right answer this explorer ever gives is a moment (A8) — not the sign-up */
     if (right && !k.firstRight) { k.firstRight = Date.now(); R.ui.firstPop = q.kind === 'map' ? `You found ${q.targetName || 'it'} on the map. Every place you find stays found.` : `“${q.ans}” — right first time. That is how explorers start.`; confetti(60); setTimeout(() => sfx.level(), 350); }
+  }
+  if (run.kind === 'place' && k && placing(k)) {   // the ladder moves with each answer, and is kept as it goes
+    placeAnswer(k.road.place, q.stop, right);
+    const nq = k.road.place.due && placeQuestion(k.road.place, rnd, run.seen);
+    if (nq) { remember(run.seen, nq); run.items.push(nq); }
   }
   if (run.kind === 'ten' && k && k.ten) { k.ten.res.push(right ? 1 : 0); if (k.ten.res.length >= run.items.length) k.ten.done = true; }   // kept as it goes, so half a set waits
   if (run.kind === 'lib' && toolById[run.lib] && toolById[run.lib].answered) toolById[run.lib].answered(q, right, libCtx(run.lib));
@@ -432,7 +439,8 @@ function answer(given) {
   right ? sfx.good() : sfx.bad();
   render();
   /* the family rule: a right answer moves on by itself; a wrong one waits */
-  if (right) setTimeout(() => { if (R.run === run && run.fb) nextQ(); }, q.why ? 1500 : 900);
+  const at = run.i;   // only this question: Enter may already have moved on, and the next one's feedback must wait to be read
+  if (right) setTimeout(() => { if (R.run === run && run.fb && run.i === at) nextQ(); }, q.why ? 1500 : 900);
 }
 function nextQ() {
   const run = R.run; if (!run) return;
@@ -452,7 +460,7 @@ function finish(run) {
     run.summary = { stars: res.stars, lines: [res.passed ? `You ${res.firstPass ? 'passed' : 'walked'} <b>${V.esc(byId[run.stop].title)}</b> with ${right} of ${n}${best && stopRec(k, run.stop).runs > 1 ? ' — your best yet' : ''}${res.gained ? ` · ${'★'.repeat(res.stars)}` : ''}.` : `${right} of ${n} on ${V.esc(byId[run.stop].title)}. ${caps && n !== 10 ? 'Seven in ten' : 'Seven right'} passes it — read the lesson again, then have another go.`] };
     if (caps) run.summary.lines.push(caps.all ? `You have every capital here: all <b>${caps.ask.length}</b>.` : `You have <b>${caps.got.length}</b> of ${caps.ask.length} capitals.`);
     if (caps && !caps.all) run.summary.buttons = [V.btn(`Next ${Math.min(10, caps.ask.length - caps.got.length)} capitals →`, 'openStop', run.stop, 'big'), ...(res.passed && rd.next ? [V.btn(`Next stop: ${byId[rd.next.stop].title}`, 'openStop', rd.next.stop, 'ghost')] : [])];
-    else if (res.passed && rd.next) run.summary.buttons = [V.btn(`Next stop: ${byId[rd.next.stop].title} →`, 'openStop', rd.next.stop, 'big')];
+    else if (res.passed && nextStopId(k)) run.summary.buttons = [V.btn(`Next stop: ${byId[nextStopId(k)].title} →`, 'openStop', nextStopId(k), 'big')];
     if (res.passed && rd.all) run.summary.lines.push(`Every stop on Level ${rd.L.n} is done. Take the level check to open the next level.`);
     if (res.slipped) run.summary.lines.push(`This stop had not been practised for a few weeks and slipped: ${'★'.repeat(res.stars)} now. One more pass brings it back.`);
     if (res.reviewed) run.summary.lines.push('Reviewed after a few weeks — still yours.');
@@ -477,8 +485,13 @@ function finish(run) {
     run.summary = { lines: [`You practised ${[...new Set(run.items.map((q) => q.from).filter(Boolean))].join(', ')}.`] };
     if (right >= n - 1) { sfx.level(); confetti(25); }
   } else if (run.kind === 'warm') {
-    const st = road(k).next;
-    run.summary = { lines: [right ? 'You know where that is. Now your journey starts — the first stop is ready.' : 'Now your journey starts.'], buttons: st ? [V.btn(`First stop: ${V.esc(byId[st.stop].title)} ${'→'}`, 'warmNext', st.stop, 'big')] : [] };
+    run.summary = { only: true, lines: ['Next, let us find your level. The questions get harder as you go, so nobody gets them all — tap “I don’t know this yet” whenever you like.'], buttons: [V.btn(`Find my level ${'→'}`, 'findLevel', '', 'primary big')] };
+  } else if (run.kind === 'place') {
+    const P = k.road.place, was = k.road.level, lv = placeKid(k, P, dayKey(), (run.was || {}).gaps), L = levelOf(lv), gaps = gapsOf(k), first = nextStopId(k);
+    run.summary = { only: true, title: `Level ${lv} · ${V.esc(L.name)}`, lines: [P.again && lv === was ? 'This is still the right level for you.' : `${P.again ? 'You have moved up.' : 'This is where your journey starts.'} ${V.esc(L.blurb)}`],
+      buttons: first ? [V.btn(`${P.again ? 'Next stop' : 'First stop'}: ${V.esc(byId[first].title)} ${'→'}`, 'warmNext', first, 'primary big')] : [V.btn('Done', 'endRun', '', 'primary big')] };
+    if (gaps.length) run.summary.lines.push(`Before that, ${gaps.length === 1 ? 'one stop' : gaps.length + ' stops'} to catch up on: ${gaps.map((g) => `<b>${V.esc(byId[g].title)}</b>`).join(', ')}.`);
+    if (!P.again || lv > was) { trackMilestone(APP, k.name, 'band', `Placed on Level ${lv}: ${L.name}`); sfx.level(); confetti(40); }
   } else if (run.kind === 'mist') {
     const left = missDue(k).length;
     k.last = { k: 'mist', title: 'My mistakes', at: Date.now(), right, n };
@@ -491,10 +504,10 @@ function finish(run) {
   /* F4: the finish names what was practised, how long it took, what it earned and what is next */
   run.summary = run.summary || {};
   run.summary.secs = Math.round((Date.now() - run.t0) / 1000);
-  run.summary.coins = Math.max(0, famBalance(k.name) - run.bal0);
-  run.summary.practised = [...new Set(run.items.map((q) => q.from || (q.stop && byId[q.stop] && byId[q.stop].title)).filter(Boolean))].slice(0, 4);
+  run.summary.coins = run.kind === 'place' ? null : Math.max(0, famBalance(k.name) - run.bal0);
+  run.summary.practised = run.kind === 'place' ? [] : [...new Set(run.items.map((q) => q.from || (q.stop && byId[q.stop] && byId[q.stop].title)).filter(Boolean))].slice(0, 4);
   if (run.stars0 != null && run.summary.stars != null) run.summary.starsUp = Math.max(0, (run.summary.stars || 0) - run.stars0);
-  if (!run.summary.next) { const nx = nextStep(k); run.summary.next = { act: nx.act, arg: nx.arg, title: nx.html ? String(nx.title).replace(/<[^>]+>/g, '') : nx.title }; }
+  if (!run.summary.next && !run.summary.only) { const nx = nextStep(k); run.summary.next = { act: nx.act, arg: nx.arg, title: nx.html ? String(nx.title).replace(/<[^>]+>/g, '') : nx.title }; }
   if (right / Math.max(1, n) >= 0.7) sfx.finish();
   save();
 }
@@ -708,9 +721,19 @@ on('typeGo', () => { const run = R.run; if (!run || run.fb) return; const v = (r
 on('orderPick', (x) => { const run = R.run; if (!run || run.fb) return; const q = run.items[run.i]; run.order = [...(run.order || []), x].filter((v, i, a) => a.indexOf(v) === i); sfx.click(); if (run.order.length === q.items.length) { const g = run.order.join('|'); run.order = []; answer(g); } else render(); });
 on('orderUndo', () => { const run = R.run; if (!run || run.fb) return; run.order = (run.order || []).slice(0, -1); render(); });
 on('nextQ', () => nextQ());
-on('quitRun', () => { const r = R.run; R.run = null; if (r && r.kind === 'mist') return go('mistakes'); if (r && r.kind === 'trial') return go('welcome'); if (r && r.kind === 'sprint') return go('expd', r.exp); if (r && r.kind === 'lib') return go('lib', r.lib); if (r && r.kind === 'drill') return go('stop', r.stop); go(r && r.kind === 'check' ? 'road' : 'home'); });
+on('quitRun', () => { const r = R.run; R.run = null; if (r && r.kind === 'place') { const k = kid(R.h); if (placing(k) && k.road.place.again) { if (r.was) k.road.place = r.was; else delete k.road.place; save(); } return go('home'); } if (r && r.kind === 'mist') return go('mistakes'); if (r && r.kind === 'trial') return go('welcome'); if (r && r.kind === 'sprint') return go('expd', r.exp); if (r && r.kind === 'lib') return go('lib', r.lib); if (r && r.kind === 'drill') return go('stop', r.stop); go(r && r.kind === 'check' ? 'road' : 'home'); });
+/* finding the level (place.js): a new child's ladder carries on where it stopped; a child who has a level may look again, and only move up */
+on('findLevel', () => {
+  const k = kid(R.h); if (!k) return; const was = placing(k) ? null : k.road.place;
+  if (!placing(k)) k.road.place = newPlace(k.band, k.road.level);
+  const seen = newSeen(), q = placeQuestion(k.road.place, rnd, seen); if (!q) return;
+  remember(seen, q); save();
+  startRun('place', 'Find your level', [q], { seen, was, sub: 'Each one a little harder' });
+});
+on('placeSkip', () => { if (R.run && R.run.kind === 'place') answer(''); });
+on('kidLevel', (a) => { const [id, d] = String(a).split('|'), k = R.h.kids.find((x) => x.id === id); if (!k) return; k.road.level = Math.min(LEVELS.length, Math.max(1, k.road.level + +d)); if (k.road.place && k.road.place.due) delete k.road.place; save(); render(); });
 on('warmNext', (id) => { R.run = null; startDrill(id, { intro: true }); });
-on('endRun', () => { const r = R.run; R.run = null; if (r && r.kind === 'warm') { const st = road(kid(R.h)).next; return st ? startDrill(st.stop, { intro: true }) : go('home'); } if (r && r.kind === 'mist') return go('mistakes'); if (r && r.kind === 'trial') { R.ui.draft = { step: 0, name: '', band: '', avatar: V.STARTER_AVATARS[0], theme: 'atlas' }; return go('welcome'); } if (r && r.kind === 'sprint') return go('expd', r.exp); if (r && r.kind === 'lib') return go('lib', r.lib); if (r && r.kind === 'drill') return go('stop', r.stop); go(r && r.kind === 'check' ? 'road' : 'home'); });
+on('endRun', () => { const r = R.run; R.run = null; if (r && r.kind === 'warm') return fire('findLevel'); if (r && r.kind === 'place') { const st = nextStopId(kid(R.h)); return st ? startDrill(st, { intro: true }) : go('home'); } if (r && r.kind === 'mist') return go('mistakes'); if (r && r.kind === 'trial') { R.ui.draft = { step: 0, name: '', band: '', avatar: V.STARTER_AVATARS[0], theme: 'atlas' }; return go('welcome'); } if (r && r.kind === 'sprint') return go('expd', r.exp); if (r && r.kind === 'lib') return go('lib', r.lib); if (r && r.kind === 'drill') return go('stop', r.stop); go(r && r.kind === 'check' ? 'road' : 'home'); });
 on('mapZoom', (a) => { const [key, how] = a.split('|'); zoomMap(root, key, how); });
 on('lib', (a) => {
   const [id, name, ...rest] = a.split('|'), tool = toolById[id];
@@ -750,31 +773,26 @@ bindMaps(root, mapTap);
 /* welcome */
 on('obStart', () => { R.ui.draft.step = 0; render(); });
 on('obNext', () => { const d = R.ui.draft; if (d.step === 0 && !d.name.trim()) return; d.step++; sfx.click && sfx.click(); render(); scrollTo(0, 0); });
-on('obBack', () => { const d = R.ui.draft; d.step = d.step === 'place' || d.step === 'ready' ? 1 : d.step === 2 || d.step === 3 ? 'ready' : Math.max(0, d.step - 1); d.pq = null; render(); });
-/* A6 placement and A3's ready step (views.js viewWelcome) */
-on('placeGo', () => { R.ui.draft.pq = { i: 0, score: 0, picks: [] }; render(); });
-on('placeAns', (a) => { const d = R.ui.draft, P = d.pq, q = V.placeRound(d.band)[P.i]; if (!q || P.picks[P.i]) return; P.picks[P.i] = a; if (a === q.ans) { P.score++; sfx.good(); } else sfx.bad(); render(); });
-on('placeNext', () => { R.ui.draft.pq.i++; render(); });
-on('obLevel', (n) => { R.ui.draft.level = +n; R.ui.draft.step = 'ready'; render(); scrollTo(0, 0); });
+on('obBack', () => { const d = R.ui.draft; d.step = d.step === 'ready' ? 1 : d.step === 2 || d.step === 3 ? 'ready' : Math.max(0, d.step - 1); render(); });
+/* A3's ready step (views.js viewWelcome) */
 on('obReady', () => { R.ui.draft.step = 'ready'; render(); scrollTo(0, 0); });
 on('obGo', (n) => { R.ui.draft.step = +n; render(); scrollTo(0, 0); });
-on('draftBand', (b) => { R.ui.draft.band = b; R.ui.draft.level = null; R.ui.draft.pq = null; R.ui.draft.step = 'place'; render(); scrollTo(0, 0); });
+on('draftBand', (b) => { R.ui.draft.band = b; R.ui.draft.step = 'ready'; render(); scrollTo(0, 0); });
 on('draftAv', (a) => { R.ui.draft.avatar = a; render(); });
 on('draftTheme', (t) => { if (isTheme(t)) { R.ui.draft.theme = t; applyTheme(t); syncScene(t, false); render(); } });
 on('createKid', () => {
   const d = R.ui.draft; if (!d || !d.name.trim() || !d.band) return;
   const k = newKid(d.name, d.band, d.avatar);
   if (d.theme) k.prefs.theme = d.theme;
-  if (d.level && Math.abs(d.level - k.road.level) <= 1) k.road.level = d.level;   // a placement moves the start by one, never more
+  k.road.place = newPlace(d.band);   // the age says where the ladder starts; the answers say where the journey does (place.js)
   R.h.kids.push(k); R.h.active = k.id; R.ui.draft = null;
   if (R.trial) { tick(k, R.trial.right > 0, 1); R.trial = null; }   // the question tried first counts
   save(); sfx.click();
   /* A8: the welcome ends IN an easy, confident first question — find a continent on the
-     whole map — whose right answer is celebrated; then straight on to the first stop */
+     whole map — whose right answer is celebrated; then the ladder that finds their level, and the first stop on it */
   const warm = drill(byId['find-continent'], 1, 6).filter((q) => q.kind === 'map').slice(0, 1);
   if (warm.length) return startRun('warm', 'Your first question', warm, {});
-  const st = road(k).next; if (st) return startDrill(st.stop, { intro: true });
-  go('home');
+  fire('findLevel');
 });
 on('switchKid', (id) => { if (!R.h.kids.some((x) => x.id === id)) return; R.h.active = id; R.ui.lib = {}; R.ui.menu = false; save(); go('home'); });
 on('setAv', (a) => { const k = kid(R.h); if (canWear(a, C.ctxOf(k))) { k.avatar = a; sfx.click(); save(); render(); } else toast('That face is not yours yet — its card says how.'); });
@@ -1005,7 +1023,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 /* the family's activity feed: active minutes for the Hive, per child, never sent anywhere */
 const act = trackActivity(APP, () => (kid(R.h) || {}).name);
-window.__bzg = { swRight: () => { const S1 = kid(R.h).swipe; return SW.options(FEED_BY[S1.cards[S1.at].id]).findIndex((o) => o.ok); }, landRound: () => V.landRound(), placeRound: (b) => V.placeRound(b), hourRight: () => V.hourQuestion(V.todaysCard()).c.cc, R, go, fire, music: M.musicState, next: nextStep, project, byCc, SHELF,
+window.__bzg = { nextStep: () => nextStep(kid(R.h)), swRight: () => { const S1 = kid(R.h).swipe; return SW.options(FEED_BY[S1.cards[S1.at].id]).findIndex((o) => o.ok); }, landRound: () => V.landRound(), hourRight: () => V.hourQuestion(V.todaysCard()).c.cc, R, go, fire, music: M.musicState, next: nextStep, project, byCc, SHELF,
   NB: (cc) => toolById.chain.NB[cc], get TW() { return toolById.tradewinds; } };   // for test/ui.mjs, which drives the built app
 /* the tools kept out of the first download arrive once the app is idle, so they work offline too */
 setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 1)))(() => { loadTool('geoguess'); loadTool('time'); regionsReady(); placesReady(); }), 4000);

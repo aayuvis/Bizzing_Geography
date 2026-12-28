@@ -9,7 +9,7 @@ import { ico, gi } from './icons.js';
 import { shelly, says, empty } from './mascot.js';
 export { esc };
 import { WORLDS, STOPS, byId, worldOf, stopsIn, drill, newSeen } from './stops.js';
-import { LEVELS, ageOf, firstLevel, START } from './levels.js';
+import { LEVELS, ageOf, firstLevel } from './levels.js';
 import { THEMES, themeOf, themePicker } from './themes.js';
 import { Store } from './store.js';
 import { EXPEDITIONS, EXPEDITIONS_PARENT } from './data/expeditions.js';
@@ -30,6 +30,7 @@ import { listOptions } from './listmode.js';
 import { HIVE, balance, ledger as walletLedger, APP, activityRows } from './family.js';
 import { MEDALS, earned, medallion, SHOP, shopOf, PIN_PATH, TIER } from './rewards.js';
 import { nextStep, homeExpedition } from './next.js';
+import { gapsOf } from './place.js';
 import { missDue, missCount } from './mistakes.js';
 import { home as famHome } from './bizzing-shell.js';
 import * as CZ from './coach.js';
@@ -93,26 +94,12 @@ export function viewWelcome() {
       <input id="kname" class="inp big" data-draft="name" value="${esc(d.name)}" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="e.g. Ahana">
       <p class="hint">Just a first name — never a surname, a birthday, a photo or where you live.</p>
       ${btn('Next →', 'obNext', '', 'primary big wide', d.name.trim() ? '' : 'disabled')}</div>`, 0);
-  if (d.step === 1) return shell(`${guide(`Good to meet you, <b>${esc(d.name)}</b>! How old are you? It decides where your journey starts.`)}
-    <div class="card ob-card ob-opts">${BANDS.map((b) => `<button class="ob-opt${d.band === b.id ? ' on' : ''}" data-act="draftBand" data-arg="${b.id}"><b>${b.label}</b><span>${b.blurb} — you start on Level ${levelOf(START[b.id]).n}, ${esc(levelOf(START[b.id]).name)}.</span></button>`).join('')}</div>`, 1);
-  /* A6 (the owner, audit v4): placement — the landing's five, plus five more from the band's own starting
-     road, PROPOSE a start level; the child (or the grown-up beside them) chooses. Skipping costs nothing. */
-  if (d.step === 'place') {
-    const P = d.pq, Q = placeRound(d.band), L0 = landScore(), base = START[d.band];
-    if (!P) return shell(`${guide(`${L0 != null ? `You got <b>${L0} of 5</b> on the first page. ` : ''}Five quick questions, and I will suggest where your journey starts. Or skip — you can always climb with a level check.`, 'think')}
-      <div class="card ob-card">${btn('Five quick questions', 'placeGo', '', 'primary big wide')}${btn(`Skip — start on Level ${base}`, 'obReady', '', 'ghost wide')}</div>`, 2);
-    if (P.i < Q.length) { const q = Q[P.i], pk = P.picks[P.i];
-      return shell(`<div class="card ob-card place-q"><p class="kicker">Finding your level · ${P.i + 1} of ${Q.length}</p><h2 class="place-t">${esc(q.text)}</h2>
-        <div class="choice-row">${q.opts.map((o) => `<button class="btn opt${pk ? (o === q.ans ? ' right' : o === pk ? ' wrong' : '') : ''}" data-act="placeAns" data-arg="${esc(o)}" ${pk ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>
-        ${pk ? `<p class="fb ${pk === q.ans ? 'good' : 'bad'}">${pk === q.ans ? 'Right.' : `It is ${esc(q.ans)}.`}</p>${btn('Next →', 'placeNext', '', 'primary big wide')}` : ''}</div>`, 2); }
-    const got = P.score + (L0 || 0), of = Q.length + (L0 != null ? 5 : 0), lv = placeLevel(d.band, got, of);
-    return shell(`${guide(`<b>${got} of ${of}</b>. ${lv > base ? `You know your way around — you could start on <b>Level ${lv}, ${esc(levelOf(lv).name)}</b>.` : lv < base ? `Let us start gently, on <b>Level ${lv}, ${esc(levelOf(lv).name)}</b>, and climb from there.` : `<b>Level ${lv}, ${esc(levelOf(lv).name)}</b> is just right for you.`}`, 'cheer')}
-      <div class="card ob-card">${btn(`Start on Level ${lv}`, 'obLevel', String(lv), 'primary big wide')}${lv !== base ? btn(`Start on Level ${base} instead`, 'obLevel', String(base), 'ghost wide') : ''}</div>`, 2);
-  }
+  if (d.step === 1) return shell(`${guide(`Good to meet you, <b>${esc(d.name)}</b>! How old are you?`)}
+    <div class="card ob-card ob-opts">${BANDS.map((b) => `<button class="ob-opt${d.band === b.id ? ' on' : ''}" data-act="draftBand" data-arg="${b.id}"><b>${b.label}</b><span>${b.blurb}</span></button>`).join('')}</div>`, 1);
   /* A3 (the owner, audit v4): a face and a world are already chosen — setup is a name, an age and Start.
      Both can be changed here, or later on My page and in Settings. */
   if (d.step === 'ready') return shell(`${guide(`All set, <b>${esc(d.name)}</b>! Here are your face and your world — change them if you like.`, 'cheer')}
-    <div class="card ob-card ob-ready"><div class="ob-ready-row">${av(d.avatar, 88)}<span><b>${esc(AVATAR_NAME[d.avatar].replace(/ \(.*\)/, ''))}</b><span class="muted small">${esc((THEMES.find((t) => t.id === d.theme) || {}).name || '')} world · Level ${d.level || START[d.band]}</span></span></div>
+    <div class="card ob-card ob-ready"><div class="ob-ready-row">${av(d.avatar, 88)}<span><b>${esc(AVATAR_NAME[d.avatar].replace(/ \(.*\)/, ''))}</b><span class="muted small">${esc((THEMES.find((t) => t.id === d.theme) || {}).name || '')} world</span></span></div>
       <div class="row gap">${btn('Change face', 'obGo', '2', 'ghost')}${btn('Change world', 'obGo', '3', 'ghost')}</div>
       ${btn(`Start exploring ${ico('next')}`, 'createKid', '', 'primary big wide')}</div>`, 2);
   if (d.step === 2) return shell(`${guide('Every explorer needs a face of their own. Which one is yours?', 'point')}
@@ -153,21 +140,6 @@ export function landPair(t = new Date()) {
   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const x = Math.max(P[i].area, P[j].area) / Math.min(P[i].area, P[j].area); if (x >= 1.15 && x <= 4) return [P[i], P[j]]; }
   return P.slice(0, 2);
 }
-/* A6: placement. Five choosing questions from five different stops of the band's starting road (the day's
-   own, like the landing's), and the proposal: nine or ten of ten (or five of five) climbs one level; three
-   or fewer of ten (one or none of five) starts one lower. Never more than one step either way. */
-export function placeRound(band, t = new Date()) {
-  const L = levelOf(START[band]), r = seeded('place' + band + dayKey(t)), S = newSeen(), out = [];
-  for (const st of shuffle(L.steps, r)) { if (out.length >= 5) break;
-    const q = drill(byId[st.stop], st.lv || 1, 10, r, S).find((x) => x.kind === 'mc' && !x.html && x.opts.length >= 3 && !['True', 'False'].includes(x.ans));
-    if (q) out.push(q); }
-  return out;
-}
-export function placeLevel(band, got, of) {
-  const base = START[band], f = of ? got / of : 0;
-  return f >= 0.9 ? Math.min(base + 1, LEVELS.length) : f <= 0.3 ? Math.max(1, base - 1) : base;
-}
-const landScore = () => { const L = R.ui.land; return L && L.picks.filter(Boolean).length >= 5 ? L.score : null; };
 function viewLanding() {
   const L = R.ui.land || (R.ui.land = { i: 0, score: 0, picks: [] }), Q = landRound(), q = Q[L.i], picked = L.picks[L.i];
   const tryCard = L.i >= Q.length
@@ -529,7 +501,7 @@ export function feedback(q, fb, run) {
   const name = q.kind === 'map' ? (fb.givenName || '') : '';
   if (fb.right) return `<p class="fb good" id="fb-text">${praise(q, run)}</p>${q.why ? `<p class="why-chip">${esc(q.why)}</p>` : ''}`;
   const ans = q.kind === 'map' ? (q.targetName || q.target || 'the place in green') : q.kind === 'order' ? q.ans.split('|').join(' → ') : q.ans;
-  return `<p class="fb bad" id="fb-text">${name ? `That’s ${esc(name)}. ` : 'Not this time. '}The answer is <b>${esc(ans)}</b>${q.kind === 'map' ? ', shown in green' : ''}.</p>${q.why ? `<p class="why-chip">${esc(q.why)}</p>` : ''}`;
+  return `<p class="fb bad" id="fb-text">${name ? `That’s ${esc(name)}. ` : fb.given === '' ? '' : 'Not this time. '}The answer is <b>${esc(ans)}</b>${q.kind === 'map' ? ', shown in green' : ''}.</p>${q.why ? `<p class="why-chip">${esc(q.why)}</p>` : ''}`;
 }
 
 /* G6: a run of right answers in THIS quiz, shown as it grows — never a comparison with anyone */
@@ -538,7 +510,7 @@ export function viewRun() {
   const run = R.run;
   if (run.over) return viewRunEnd(run);
   const q = run.items[run.i], fb = run.fb, hint = (run.hints || {})[run.i] || null, st = streakOf(run);
-  const more = hint && hint.level !== 2 && !hint.map && hint2(q), hintBtn = fb || (hint && !more) || run.kind === 'trial' ? '' : `<button class="read-btn hint-btn" data-act="hint" aria-label="${more ? 'Another hint: where on the map' : 'A hint (a right answer after it pays no coin)'}" title="${more ? 'Another hint' : 'A hint'}">${ico('hint')}</button>`;
+  const more = hint && hint.level !== 2 && !hint.map && hint2(q), hintBtn = fb || (hint && !more) || run.kind === 'trial' || run.kind === 'place' ? '' : `<button class="read-btn hint-btn" data-act="hint" aria-label="${more ? 'Another hint: where on the map' : 'A hint (a right answer after it pays no coin)'}" title="${more ? 'Another hint' : 'A hint'}">${ico('hint')}</button>`;
   const stop = byId[run.stop];
   /* run.sub is the app's own HTML (a stop's glyph and its level), never a child's words: not escaped.
      The back pill names where it goes (main.js backLabel). */
@@ -553,6 +525,7 @@ export function viewRun() {
       ${fb ? feedback(q, fb, run) : ''}
       ${fb ? `<span class="q-shelly" aria-hidden="true">${shelly(fb.right ? 'cheer' : 'oops', 72)}</span>` : ''}
     </div>
+    ${run.kind === 'place' && !fb ? `<div class="row center">${btn('I don’t know this yet', 'placeSkip', '', 'ghost big')}</div>` : ''}
     ${fb && !fb.right ? `<div class="row center">${btn('Next <kbd>Enter</kbd>', 'nextQ', '', 'primary big')}</div>` : ''}
   </section>`;
 }
@@ -568,14 +541,14 @@ function revealMap(run) {
 const mmss = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 function viewRunEnd(run) {
   const right = run.results.filter((r) => r.right).length, n = run.results.length, s = run.summary || {}, k = kid(R.h);
-  const good = right / Math.max(1, n) >= 0.7;
+  const good = run.kind === 'place' || right / Math.max(1, n) >= 0.7;
   const ansOf = (q) => q.kind === 'map' ? q.targetName || '' : q.kind === 'order' ? q.ans.split('|').join(' → ') : q.ans;
   return `<section class="narrow">
     ${pageHead(esc(run.title), '', back('endRun', 'Done'))}
     <div class="card end-card${good ? ' good' : ''}">
       <div class="end-cast">${shelly(good ? 'cheer' : 'think', 120, 'end-shelly')}${k ? av(k.avatar, 72, '') : ''}</div>
       ${s.stars != null ? starRow(s.stars, 3, true) : ''}
-      <h2>${right} of ${n} right</h2>
+      <h2>${s.title || `${right} of ${n} right`}</h2>
       ${(s.lines || []).map((l) => `<p>${l}</p>`).join('')}
       <ul class="end-facts">
         ${s.practised && s.practised.length ? `<li>${ico('book')}<span><b>Practised</b> ${s.practised.map(esc).join(' · ')}</span></li>` : ''}
@@ -584,10 +557,10 @@ function viewRunEnd(run) {
         ${s.coins != null && k ? `<li>${ico('coin')}<span><b>Bizzing coins</b> ${s.coins ? '+' + s.coins : 'none this time'}</span></li>` : ''}
         ${s.next && s.next.title ? `<li>${ico('next')}<span><b>Next</b> ${esc(s.next.title)}</span></li>` : ''}
       </ul>
-      <div class="row gap center wrap">${(s.buttons || []).join('')}${btn('Done', 'endRun', '', 'primary big')}</div>
+      <div class="row gap center wrap">${(s.buttons || []).join('')}${s.only ? '' : btn('Done', 'endRun', '', 'primary big')}</div>
     </div>
     ${revealMap(run)}
-    ${run.results.some((r) => !r.right) ? `<div class="card"><h3>To look at again</h3><p class="muted small">They wait in <button class="linkish" data-act="nav" data-arg="mistakes">My mistakes</button>.</p><ul class="missed">${run.results.map((r, i) => (r.right ? '' : `<li>${run.items[i].html && /<img/.test(run.items[i].html) ? `<span class="mfig">${run.items[i].html}</span>` : ''}<span>${esc(run.items[i].text)} — <b>${esc(ansOf(run.items[i]))}</b></span></li>`)).join('')}</ul></div>` : ''}
+    ${run.results.some((r) => !r.right) ? `<div class="card"><h3>To look at again</h3>${run.kind === 'place' ? '' : `<p class="muted small">They wait in <button class="linkish" data-act="nav" data-arg="mistakes">My mistakes</button>.</p>`}<ul class="missed">${run.results.map((r, i) => (r.right ? '' : `<li>${run.items[i].html && /<img/.test(run.items[i].html) ? `<span class="mfig">${run.items[i].html}</span>` : ''}<span>${esc(run.items[i].text)} — <b>${esc(ansOf(run.items[i]))}</b></span></li>`)).join('')}</ul></div>` : ''}
   </section>`;
 }
 
@@ -613,6 +586,7 @@ export function viewRoad() {
     <div class="narrow">
     <h2 class="jl-h">Level ${L.n} · ${esc(L.name)} <span class="muted small">${ageOf(L.n)} · ${L.steps.length} stops${L.n === mine ? ' · you are here' : ''}</span></h2>
     <p class="muted center-t jl-b">${esc(L.blurb)}</p>
+    ${!show && gapsOf(k).length ? `<div class="card center-card"><p class="kicker">To catch up first</p><div class="row gap center wrap">${gapsOf(k).map((id) => btn(esc(byId[id].title), 'openStop', id)).join('')}</div></div>` : ''}
     <ol class="jsteps">${steps.map((s) => {
       const st = byId[s.stop], w = worldOf(st.world);
       return `<li><button class="jstep${s.done ? ' done' : ''}${s.open ? '' : ' shut'}${!show && rd.next && rd.next.stop === s.stop ? ' cur' : ''}" data-act="${s.open ? 'openStop' : 'noop'}" data-arg="${s.stop}" style="--wi:${w.ink};--wt:${w.tint}" ${s.open ? '' : 'aria-disabled="true"'}>
@@ -623,6 +597,7 @@ export function viewRoad() {
       <h3>${rd.all ? `Ready for Level ${L.n + 1}` : 'Already know this?'}</h3>
       <p class="muted">Ten of twelve right opens Level ${Math.min(10, L.n + 1)}.</p>
       ${L.n < 10 || !k.road.finished.includes(10) ? btn('Take the level check', 'levelCheck', '', rd.all ? 'primary big' : 'big') : ''}
+      ${mine < LEVELS.length ? btn('Find my level', 'findLevel', '', 'ghost') : ''}
     </div>`}
     </div>
   </section>`;
@@ -685,6 +660,7 @@ function reportCard(k) {
       ${cs.length ? `<p class="muted small">Made on this device; nothing is uploaded.</p><ul class="certs">${cs.map((c) => `<li><span><b>${esc(c.title)}</b><span class="muted small">${esc(k.name)} ${esc(c.what)}</span></span>${btn(`${ico('share')} Make the picture`, 'cert', k.id + '|' + c.id, 'small')}</li>`).join('')}</ul>` : `<p class="muted small">The first one comes with a finished level, a world walked or an expedition done.</p>`}</details>`; })()}
     <details class="rc-set"><summary>Settings for ${esc(k.name)}</summary>
       <div class="row gap wrap"><span>Daily goal:</span>${(() => { const t = CZ.targets(k); return `${t.app} min in the app · ${t.prac} min answering · ${t.right} right answers`; })()} <span class="muted small">— ${esc(k.name)} sets these on the Coach page</span></div>
+      <div class="row gap wrap"><span>Level:</span>${btn(ico('minus'), 'kidLevel', k.id + '|-1', 'small', `aria-label="One level down"${k.road.level <= 1 ? ' disabled' : ''}`)}<b>${k.road.level} · ${esc(levelOf(k.road.level).name)}</b>${btn(ico('plus'), 'kidLevel', k.id + '|1', 'small', `aria-label="One level up"${k.road.level >= LEVELS.length ? ' disabled' : ''}`)}${k.road.place && k.road.place.level ? `<span class="muted small">— the placement found Level ${k.road.place.level} (${k.road.place.right} of ${k.road.place.n} right, ${k.road.place.day})</span>` : ''}</div>
       <div class="row gap wrap"><span>Read questions aloud by itself:</span><button class="btn small" data-act="kidRead" data-arg="${k.id}" aria-pressed="${autoRead(k)}">${autoRead(k) ? 'On' : 'Off'}</button></div>
       <div class="row gap wrap">${btn(`Delete ${esc(k.name)}’s progress`, 'delKid', k.id, 'danger small')}</div>
       ${R.ui.confirm === 'del:' + k.id ? `<p class="fb bad">This deletes everything ${esc(k.name)} has done on this device. ${btn(`Yes, delete ${esc(k.name)}`, 'delKidYes', k.id, 'danger small')}</p>` : ''}

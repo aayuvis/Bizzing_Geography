@@ -8,6 +8,7 @@
    set tight and heavy for titles and numbers, the world's own action colour for the ONE next step on a screen, quiet
    grey for every other button, labels in sentence case, nothing under 13px. The original layout is kept: Grown-ups →
    "Original layout", on this device (`layout`), and test/ui.mjs drives it. */
+import { gapsAll, gapsOf } from './place.js';
 import { R } from './runtime.js';
 import { esc, plural } from './ui.js';
 import { ico, gi } from './icons.js';
@@ -92,7 +93,7 @@ function today(k) {
   const ten = first ? block(num(10), 'Today’s ten', 'after your first stop', '')
     : block(num(done ? right : at || 10), 'Today’s ten', done ? 'right today' : at ? 'answered' : 'questions · about 5 min', done ? '' : go(at ? 'Carry on' : 'Start', 'ten', '', tenNow), tenNow);
   const stop = `<section class="gs-block gs-next${stopNow ? ' gs-now' : ''}"><span class="gs-next-p" style="background-image:url(${art(n.art)})" aria-hidden="true"></span>
-      <div class="gs-row-t"><span>Up next to learn</span><b>${esc(title)}</b><span>${esc(LEVELS[n.level - 1].name)}</span></div>${go('Start', 'continue', '', stopNow)}</section>`;
+      <div class="gs-row-t"><span>Up next to learn</span><b>${esc(title)}</b><span>${esc(n.act === 'findLevel' ? n.sub : LEVELS[n.level - 1].name)}</span></div>${go('Start', 'continue', '', stopNow)}</section>`;
   const e = homeExpedition(k), es = expStats(k, e);
   const exp = es.started && es.next ? block(num(es.next.n), esc(e.name), `day ${es.next.n} of ${es.days}`, go('Open', 'to', 'expd|' + e.id)) : '';
   const due = missDue(k).length;
@@ -109,8 +110,11 @@ function learn(k) {
   const mine = road(k), lv = Math.min(LEVELS.length, Math.max(1, R.ui.sLv || mine.L.n)), here = lv === mine.L.n, L = LEVELS[lv - 1], free = lv < mine.L.n || R.h.parent.tester;
   const steps = here ? mine.steps : L.steps.map((s, i) => ({ ...s, n: i + 1, done: !!(((k.stops || {})[s.stop] || {}).lv || {})[s.lv], open: free }));
   const nodes = steps.map((s) => ({ id: s.stop, title: byId[s.stop].title, mark: gi(byId[s.stop].glyph), col: worldOf(byId[s.stop].world).ink, done: s.done, open: s.open || free, now: here && mine.next && mine.next.stop === s.stop && mine.next.lv === s.lv }));
+  /* what the placement found missing below this level stands first on the road (place.js) */
+  if (here) { const open = gapsOf(k), G = gapsAll(k); if (open.length) nodes.forEach((n) => { n.now = false; });
+    nodes.unshift(...G.map((id) => ({ id, title: byId[id].title, mark: gi(byId[id].glyph), col: worldOf(byId[id].world).ink, done: !open.includes(id), open: true, now: open[0] === id }))); }
   const passedL = k.road.finished.includes(lv) || lv < mine.L.n;
-  if (here || passedL) nodes.push({ id: '', check: true, title: 'Level check', mark: ico('flag'), col: '#8A5A00', done: passedL, open: here, now: here && !mine.next && !passedL });
+  if (here || passedL) nodes.push({ id: '', check: true, title: 'Level check', mark: ico('flag'), col: '#8A5A00', done: passedL, open: here, now: here && !mine.next && !passedL && !gapsOf(k).length });
   let H = 0; const X = (i) => (i % 2 ? 80 : 20), Y = nodes.map((n) => { const h = n.now ? NOW : STEP; H += h; return H - h / 2; });
   const line = (to) => nodes.slice(0, to + 1).map((n, i) => { const d = i ? (Y[i] - Y[i - 1]) * 0.62 : 0; return i ? `C${X(i - 1)} ${Y[i - 1] + d} ${X(i)} ${Y[i] - d} ${X(i)} ${Y[i]}` : `M${X(0)} ${Y[0]}`; }).join(' ');
   let got = -1; nodes.forEach((n, i) => { if ((n.done || n.now) && got === i - 1) got = i; });
@@ -121,14 +125,14 @@ function learn(k) {
     if (n.now) return `<div class="rd-row rd-now${side}" style="height:${NOW}px"><button class="rd-hit" data-act="${act}" data-arg="${n.id}" tabindex="-1" aria-hidden="true">${cell}</button><div class="rd-name"><b>${esc(n.title)}</b>${go('Start', act, n.id, true)}</div></div>`;
     return `<button class="rd-row${side}${n.open || n.done ? '' : ' locked'}" style="height:${STEP}px" data-act="${n.open || n.done ? act : 'noop'}" data-arg="${n.id}"${n.open || n.done ? '' : ' aria-disabled="true"'} aria-label="${esc(n.title)}${n.done ? ' — done. Do it again' : n.open ? '' : ' — opens after the stop before it'}">${cell}<span class="rd-name"><b>${esc(n.title)}</b></span></button>`;
   }).join('');
-  const levels = LEVELS.map((x) => { const st = x.n === mine.L.n ? 'You are here' : x.n < mine.L.n || k.road.finished.includes(x.n) ? 'Done' : 'Ahead';
+  const levels = LEVELS.map((x) => { const st = x.n === mine.L.n ? 'You are here' : k.road.finished.includes(x.n) ? 'Done' : x.n < mine.L.n ? 'Open' : 'Ahead';
     return `<button class="gs-tile gs-lv${x.n === lv ? ' on' : ''}${st === 'Ahead' ? ' dim' : ''}" data-act="sLevel" data-arg="${x.n}" aria-pressed="${x.n === lv}"><span class="gs-tile-p" style="background-image:url(${art('w-' + LV_ART[x.n - 1])})"></span><span class="gs-tile-t"><span>Level ${x.n}</span><b>${esc(x.name)}</b><span>${st}</span></span></button>`; }).join('');
   const worlds = WORLDS.map((w) => { const ss = stopsIn(w.id), d = ss.filter((s) => passed(k, s.id)).length; return tile(esc(w.name), `${d} of ${ss.length} stops`, art('w-' + w.id), 'to', 'world|' + w.id); }).join('');
   const exps = EXPEDITIONS.map((e) => { const es = expStats(k, e); return tile(esc(e.name), es.started ? `${es.done} of ${es.days} days` : `${es.days} days`, art('crs-' + e.id), 'to', 'expd|' + e.id); }).join('');
   return `<div class="gs-page">${head('Learn', '', `<span class="gs-hr"><button class="gs-round" data-act="nav" data-arg="atlas" aria-label="The Atlas map">${ico('map')}</button>${searchBtn}</span>`)}
     <section class="rdw" aria-label="Level ${lv}: ${esc(L.name)}"><div class="rd-paint" aria-hidden="true"><i style="background-image:url(${art('w-' + LV_ART[lv - 1])})"></i></div>
       <p class="rd-place"><b>Level ${lv} · ${esc(L.name)}</b></p>
-      <div class="rd-path" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="bed" d="${line(nodes.length - 1)}"/>${got > 0 ? `<path class="gone" d="${line(got)}"/>` : ''}</svg>${rows}</div></section>
+      <div class="rd-path" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="bed" d="${line(nodes.length - 1)}"/>${got > 0 ? `<path class="gone" d="${line(got)}"/>` : ''}</svg>${rows}</div>${here && lv < LEVELS.length ? `<p class="rd-find">${go(k.road.place && k.road.place.due ? 'Find your level' : 'Too easy? Find my level', 'findLevel')}</p>` : ''}</section>
     ${section('Every level', `<div class="gs-tiles">${levels}</div>`)}${section('Worlds', `<div class="gs-tiles">${worlds}</div>`)}${section('Expeditions', `<div class="gs-tiles">${exps}</div>`)}</div>`;
 }
 

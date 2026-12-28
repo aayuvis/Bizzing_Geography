@@ -221,11 +221,19 @@ section below) is one switch away — Grown-ups → "Original layout", kept on t
   true scale — all chosen by the day, none of it saving a child; and a link to the sample's report
   (`?demo#/grownups` opens without a PIN — the sample is no one's).
 - **The welcome is Bizzing Finance's**: a landing page, then one question a screen with Shelly as
-  guide — name, age, then an optional **placement** (A6: the landing's five plus five from the band's
-  starting road PROPOSE a start one level up or down, never more; `placeRound`/`placeLevel`; the child
-  chooses), then a **ready** card with a face and a world already picked (A3: name, age, Start; **five**
-  Common faces and **two** open worlds behind "Change") — and then an easy first question on the whole map
-  whose right answer is celebrated (A8), then the first stop.
+  guide — name, age, then a **ready** card with a face and a world already picked (A3: name, age, Start; **five**
+  Common faces and **two** open worlds behind "Change") — then an easy first question on the whole map
+  whose right answer is celebrated (A8), then the **placement**, then the first stop.
+- **The placement finds the level** (the owner, 28 Dec 2026: "a placement test in the beginning with progressive hard
+  questions … the level along with the age group should define where the kids start and their journey from there on";
+  `src/place.js`, `test/place.mjs`). A ladder on the ten levels' own stops: the AGE picks the first rung (`START`) and the
+  highest start (`TOP`: 4 · 7 · 10); three right before two wrong = level known → harder (two up when nothing was missed),
+  else easier; the child starts on the first level they do not know. ≤ 16 questions, about nine. "I don't know this yet"
+  on every one, no hints, no choice of level, no skip: left halfway it is kept, and is `next.js`'s next step until done.
+  It pays nothing, moves no rank, finishes no level and puts nothing in the mistakes deck. What was missed BELOW the start
+  is a **gap** (≤ 3 stops, never one the level's own road comes back to): gaps lead Today, Continue and the Learn road until
+  passed. The expedition offered follows the level, inside the child's age. "Find my level" on the road looks again and only
+  moves UP; a grown-up can move the level either way on the report card. Children from before it are not asked.
 - **A capitals stop teaches the whole continent** (the owner: "I should learn all capitals, no? Not just 10"; `src/capset.js`): the
   next ten are shown, exactly those are asked, "23 of 45" is counted in Country Capitals' own record, and "All 45 in one go" asks
   the lot. Seven in ten still passes the road; the **third star needs every capital**. Ones that carry their country's name are

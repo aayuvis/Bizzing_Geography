@@ -33,8 +33,13 @@ async function centred(w, h) {
   const mid = async (sel, what) => { await page.waitForSelector(sel); await page.waitForTimeout(200); const [l, r] = await page.evaluate((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, document.documentElement.clientWidth - b.right]; }, sel); ok(Math.abs(l - r) <= 2 && l >= 12, `${w}×${h}: ${what} is centred (${Math.round(l)} left, ${Math.round(r)} right)`); };
   await page.goto(BASE); await mid('#main > *', 'the landing');
   await page.click('[data-act=obStart]'); await mid('#main > *', 'the name'); await page.fill('#kname', 'Ahana'); await page.click('[data-act=obNext]'); await mid('#main > *', 'the age');
-  await page.click('[data-act=draftBand][data-arg="8-10"]'); await page.click('[data-act=obReady]'); await mid('#main > *', 'the ready card');
+  await page.click('[data-act=draftBand][data-arg="8-10"]'); await mid('#main > *', 'the ready card');
   await page.click('[data-act=createKid]'); await page.waitForTimeout(400); await page.evaluate(() => { window.__bzg.R.ui.medalPop = []; window.__bzg.go('mypage'); }); await mid('.gs-focus #main > *', 'a full-window screen');
+  /* the placement and the road agree: until the level is found it is the next step; then what was missed below it leads both Today and Learn */
+  await page.evaluate(() => window.__bzg.go('home')); ok(/Find your level/.test(await page.locator('.gs-next').innerText()), `${w}×${h}: Today says to find the level first`);
+  const gap = await page.evaluate(() => { const k = window.__bzg.R.h.kids[0]; k.road.level = 5; k.road.place = { day: '2026-12-28', level: 5, n: 9, right: 6, gaps: ['eight-points'] }; window.__bzg.go('learn'); return document.querySelector('.rd-now [data-act=openStop]').dataset.arg; });
+  ok(gap === 'eight-points' && await page.locator('.rd-now').count() === 1, `${w}×${h}: the stop to catch up on leads the Learn road`);
+  await page.evaluate(() => window.__bzg.go('home')); ok(/Eight compass points/.test(await page.locator('.gs-next').innerText()), `${w}×${h}: and Today names the same stop`);
   await page.close();
 }
 

@@ -91,6 +91,17 @@ async function run(vp, tag) {
     ok(!unnamed.length, `${where}: every icon button has a name${unnamed.length ? ' — ' + unnamed[0] : ''}`);
   };
 
+  /* walk the placement: right on levels up to `knows`, “I don’t know this yet” above it; `max` stops early */
+  const climb = async (knows, max = 99) => {
+    let n = 0;
+    for (; n < max; n++) {
+      const st = await page.evaluate(() => { const r = window.__bzg.R.run; if (!r || r.over) return null; const q = r.items[r.i], R = window.__bzg.R; return { at: R.h.kids.find((k) => k.id === R.h.active).road.place.at, i: r.i, a: q.kind === 'map' ? q.ok[0] : q.ans }; });
+      if (!st) break;
+      if (st.at <= knows) await page.evaluate((a) => window.__bzg.fire('choose', a), st.a); else { await page.click('[data-act=placeSkip]'); await page.keyboard.press('Enter'); }
+      await page.waitForFunction((i) => { const r = window.__bzg.R.run; return !r || r.over || (r.i > i && !r.fb); }, st.i, { timeout: 5000 });
+    }
+    return n;
+  };
   const T0 = Date.now();
   /* P3: every tap target at least 44px — measured, not trusted */
   const targets = async (where) => {
@@ -118,10 +129,9 @@ async function run(vp, tag) {
   await page.fill('#kname', 'Ahana'); await page.press('#kname', 'Enter');
   await page.waitForSelector('[data-act=draftBand]'); await shot('01b-age');
   await page.click('[data-act=draftBand][data-arg="8-10"]');
-  /* A6: a placement is offered, never forced; A3: skipping it lands on a ready card — a face and a world already chosen */
-  ok(await page.locator('[data-act=placeGo]').count() === 1 && await page.locator('[data-act=obReady]').count() === 1, 'after the age, five placement questions are offered — or skipped');
-  await page.click('[data-act=obReady]'); await page.waitForSelector('.ob-ready');
-  ok(await page.locator('.ob-ready [data-act=createKid]').count() === 1, 'A3: name, age, skip, Start — the face and the world are already picked');
+  /* A3: the age lands on a ready card — a face and a world already chosen; the level is found by questions, not picked */
+  await page.waitForSelector('.ob-ready'); ok(!/Level \d/.test(await page.locator('.ob-ready').innerText()), 'the ready card promises no level: it has not been found yet');
+  ok(await page.locator('.ob-ready [data-act=createKid]').count() === 1, 'A3: name, age, Start — the face and the world are already picked');
   await page.click('[data-act=obGo][data-arg="2"]');
   ok(await page.locator('.ob-avs .av-pick').count() === 5, 'the welcome offers five companions, not forty');
   await page.click('[data-act=draftAv][data-arg="dolphin"]'); await page.click('[data-act=obReady]'); await page.click('[data-act=obGo][data-arg="3"]');
@@ -139,7 +149,19 @@ async function run(vp, tag) {
   await page.waitForSelector('.first-pop');
   ok(Date.now() - T0 < 120000 && /first right answer/i.test(await page.locator('.first-pop').innerText()), `A8: a new child has a right answer and a celebration inside two minutes (${Math.round((Date.now() - T0) / 1000)}s, scripted)`);
   await shot('01d-first-right');
-  await page.click('[data-act=firstOk]'); await page.waitForSelector('[data-act=warmNext]', { timeout: 5000 });
+  await page.click('[data-act=firstOk]'); await page.waitForSelector('.end-card [data-act=findLevel]', { timeout: 5000 });
+  await page.click('[data-act=findLevel]'); await page.waitForSelector('.runner .qcard');
+  /* finding the level (place.js): the band says where the ladder starts, the answers where the child does */
+  ok(await page.evaluate(() => window.__bzg.R.run.kind === 'place' && window.__bzg.R.h.kids[0].road.place.at === 3) && await page.locator('.hint-btn').count() === 0 && await page.locator('[data-act=placeSkip]').count() === 1, 'then the placement: an 8–10 is asked from Level 3 first, no hints, and “I don’t know this yet”');
+  await shot('01e-placement'); await noSideways('placement'); await targets('placement');
+  const bal0 = await page.evaluate(() => [window.__bzg.R.h.kids[0].xp, (JSON.parse(localStorage.getItem('bizzing.wallet') || '{"kids":{}}').kids.ahana || {}).coins || 0]);
+  const asked1 = await climb(2, 3);
+  await page.click('[data-act=quitRun]'); await page.waitForTimeout(200);
+  ok(asked1 === 3 && await page.evaluate(() => window.__bzg.nextStep().act === 'findLevel' && window.__bzg.R.h.kids[0].road.place.res.length === 3), 'leaving it halfway keeps every answer, and Continue goes back to it');
+  await page.evaluate(() => window.__bzg.fire('continue')); await climb(2);
+  await page.waitForSelector('.end-card'); await shot('01f-level'); await noSideways('level found');
+  ok(await page.evaluate(() => { const k = window.__bzg.R.h.kids[0]; return k.road.level === 3 && !k.road.place.due && !k.road.finished.length; }) && /Level 3/.test(await page.locator('.end-card h2').innerText()), 'a child who knows Levels 1 and 2 starts on Level 3, and the last page says so');
+  ok(await page.evaluate(([x, c]) => window.__bzg.R.h.kids[0].xp === x && ((JSON.parse(localStorage.getItem('bizzing.wallet') || '{"kids":{}}').kids.ahana || {}).coins || 0) === c && !Object.values(window.__bzg.R.h.kids[0].miss || {}).some((m) => m.q && m.q.from === 'Find your level'), bal0), 'a placement pays nothing and moves no rank');
   await page.click('[data-act=warmNext]'); await page.waitForSelector('.runner .qcard');
   ok(await page.locator('.why-card').count() === 1 && await page.evaluate(() => window.__bzg.R.run.kind === 'drill'), 'then straight into the first stop, its "why" above the first question');
   ok(await page.evaluate(() => { const h = document.querySelector('.runner .phead'); return !!h && !/</.test(h.innerText) && !!h.querySelector('.phead-t p svg'); }), 'the drill header shows the stop’s glyph as a picture, never as "<svg…" text');
@@ -184,13 +206,14 @@ async function run(vp, tag) {
   ok(await page.locator('[data-deck]').count() === 0, 'Esc puts the deck away');
 
   /* the activity feed (O3): an active minute is written for this child */
+  const prac = () => page.evaluate(() => { const d = window.__bzg.R.h.kids[0].days; return d[Object.keys(d).sort().pop()].prac || 0; }), prac0 = await prac();
   for (let i = 0; i < 6; i++) { await page.keyboard.press('Shift'); await page.clock.runFor(15000); }
   ok(await page.evaluate(() => { const f = JSON.parse(localStorage.getItem('bizzing.activity') || '{}'); return (f.s || []).some((x) => x.a === 'geography' && x.who === 'Ahana' && x.m >= 1); }), 'bizzing.activity gets an active minute for this child');
   /* the daily goal (Bizzing Bee's three rings): app time ticked while the page was looked at, practice
      time only while answering, right answers from the day's own count; the card opens the Coach */
   ok(await page.evaluate(() => { const g = document.querySelector('[data-bz=ring] .cz-goal'); const t = g ? g.innerText : '';
     return g && g.querySelectorAll('.cz-rings circle').length >= 3 && /App time/.test(t) && /Practice time/.test(t) && /Right answers/.test(t) && /Coach speaks/.test(t); }), 'Home: the daily goal — three rings, app time, practice time, right answers, and “Coach speaks”');
-  ok(await page.evaluate(() => { const d = window.__bzg.R.h.kids[0].days; const t = d[Object.keys(d).sort().pop()]; return t.app >= 60 && !(t.prac > 0); }), 'the clock: app time ticks on Home, practice time does not');
+  ok(await page.evaluate(() => { const d = window.__bzg.R.h.kids[0].days; const t = d[Object.keys(d).sort().pop()]; return t.app >= 60; }) && await prac() === prac0, 'the clock: app time ticks on Home, practice time does not');
   await page.click('[data-bz=ring] .cz-goal'); await page.waitForSelector('.coach .cz-hero');
   ok(await page.evaluate(() => /Shelly’s read on Ahana/i.test(document.querySelector('.cz-hero').innerText) && document.querySelectorAll('.cz-tgt').length === 3 && document.querySelectorAll('.cz-rungs span').length === 10 && document.querySelector('.cz-tip h3')), 'the Coach: Shelly’s read, the three targets, the ten-road ladder, a habit of the day');
   await shot('02d-coach'); await noSideways('coach');
@@ -970,16 +993,12 @@ async function run(vp, tag) {
   /* B7: a second explorer, switched from the top bar; switching never mixes their data */
   await page.evaluate(() => window.__bzg.go('welcome')); await page.waitForSelector('#kname');
   await page.fill('#kname', 'Kabir'); await page.press('#kname', 'Enter'); await page.click('[data-act=draftBand][data-arg="6-7"]');
-  /* A6: placement — the landing's five (5 of 5 above) and five more, all right, propose one level up */
-  await page.click('[data-act=placeGo]');
-  for (let i = 0; i < 5; i++) { const a = await page.evaluate(() => { const d = window.__bzg.R.ui.draft; return window.__bzg.placeRound(d.band)[d.pq.i].ans; }); await page.click(`[data-act=placeAns][data-arg="${a.replace(/"/g, '\\"')}"]`); await page.click('[data-act=placeNext]'); }
-  ok(await page.locator('[data-act=obLevel][data-arg="2"]').count() === 1 && await page.locator('[data-act=obLevel][data-arg="1"]').count() === 1, 'ten of ten proposes Level 2 for a 6–7, and offers the usual Level 1 too');
-  await page.click('[data-act=obLevel][data-arg="2"]');
   await page.evaluate(() => { window.__spoken = []; });
   await page.click('[data-act=createKid]'); await page.waitForSelector('.runner'); await page.waitForTimeout(600);
-  ok(await page.evaluate(() => window.__bzg.R.h.kids.find((k) => k.name === 'Kabir').road.level) === 2, 'the placement chosen is where the journey starts');
   ok(await page.evaluate(() => window.__spoken.length >= 1 && window.__spoken[0].includes(window.__bzg.R.run.items[0].text)), 'for a 6–7 explorer each question reads itself aloud');
-  await page.click('[data-act=quitRun]'); await page.evaluate(() => window.__bzg.go('home')); await page.waitForSelector('[data-bz=home]');
+  await page.evaluate(() => window.__bzg.fire('findLevel')); await climb(10); await page.waitForSelector('.end-card');
+  ok(await page.evaluate(() => window.__bzg.R.h.kids.find((k) => k.name === 'Kabir').road.level) === 4, 'a 6–7 who knows everything asked starts on Level 4, the highest a 6–7 can be placed');
+  await page.evaluate(() => { window.__bzg.fire('firstOk'); window.__bzg.R.run = null; window.__bzg.go('home'); }); await page.waitForSelector('[data-bz=home]');
   await page.click('[data-bz=kid]'); await page.waitForSelector('.who-menu');
   ok(await page.locator('.who-menu .wm-kid').count() === 2, 'the top bar menu lists both explorers');
   ok(await page.evaluate(() => { const t = document.querySelector('.who-menu').innerText; return /Collections/.test(t) && /My progress/.test(t) && /Settings/.test(t) && /\+ Add a child/.test(t) && /grown-ups/.test(t) && document.querySelectorAll('.who-menu .wm-kid.on .ico, .who-menu .wm-kid.on svg').length >= 1; }), 'the avatar menu: every child (the current one ticked), Collections, My progress, Settings, + Add a child for grown-ups');
@@ -1041,8 +1060,8 @@ async function run(vp, tag) {
 }
 
 try {
-  await run({ width: 1280, height: 860 }, 'desk');
-  await run({ width: 390, height: 844 }, 'phone');
+  /* side by side: each page has its own context, so its own storage and clock */
+  await Promise.all([run({ width: 1280, height: 860 }, 'desk'), run({ width: 390, height: 844 }, 'phone')]);
 } finally { await browser.close(); srv.kill(); }
 for (const e of errors) { fails++; console.error('  ✗ ' + e); }
 console.log(`${fails ? '✗' : '✓'} ui: desktop + phone${fails ? `, ${fails} failures` : ''}`);

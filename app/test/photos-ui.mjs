@@ -31,7 +31,7 @@ try {
     page.on('request', (r) => { const u = r.url(); if (!u.startsWith(`http://127.0.0.1:${port}/`) && !u.startsWith('data:') && !u.startsWith('blob:')) errors.push(`${tag}: third-party request: ${u}`); });
     page.on('response', (r) => { if (r.status() >= 400) errors.push(`${tag}: ${r.status()} ${r.url()}`); });
     await page.goto(`http://127.0.0.1:${port}/Bizzing_Geography/`);
-    await page.click('[data-act=obStart]'); await page.fill('#kname', 'Ahana'); await page.click('[data-act=obNext]'); await page.click('[data-act=draftBand][data-arg="11-14"]'); await page.click('[data-act=obReady]'); await page.click('[data-act=createKid]');
+    await page.click('[data-act=obStart]'); await page.fill('#kname', 'Ahana'); await page.click('[data-act=obNext]'); await page.click('[data-act=draftBand][data-arg="11-14"]'); await page.click('[data-act=createKid]');
     await page.waitForSelector('.runner'); await page.click('[data-act=quitRun]'); await page.evaluate(() => window.__bzg.go('home')); await page.waitForSelector('[data-bz=home]');
     ok(await page.evaluate(() => !('streetview' in window.__bzg.R.h.parent)), `${tag}: no Street View setting is left`);
     await page.evaluate(() => window.__bzg.go('lib', 'geoguess')); await page.waitForSelector('.gx-title'); await page.click('[data-arg="geoguess|start"]'); await page.waitForSelector('.wo');
