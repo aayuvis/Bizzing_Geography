@@ -19,7 +19,7 @@
   "landlocked": 44,
   "city": 2209,
   "cityin": 476,
-  "cityway": 1201,
+  "cityway": 1199,
   "contin": 73,
   "contq": 6,
   "oceanq": 5,
@@ -37,7 +37,7 @@
   "stateq": 185,
   "rank": 9,
   "ocean": 5,
-  "where": 40
+  "where": 42
  },
  "byLevel": {
   "1": 497,
@@ -45,12 +45,12 @@
   "3": 762,
   "4": 825,
   "5": 758,
-  "6": 1118,
+  "6": 1119,
   "7": 1430,
   "8": 1031,
   "9": 1414,
-  "10": 1420,
-  "any": 1021
+  "10": 1417,
+  "any": 1023
  },
  "heldBack": [
   "Landmarks (awaiting a second reader)",

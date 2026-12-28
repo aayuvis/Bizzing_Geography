@@ -1788,3 +1788,6 @@ img.medal.dim{filter:grayscale(.75) opacity(.62) contrast(1.05)}
 .md-st{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:4px}
 .md-group li.got .md-st{color:var(--action)}
 .col-tabs .ico{width:18px;height:18px;vertical-align:-3px}
+
+/* a feed card's button names its thing, and some names are long: on a phone it wraps, never past the edge */
+.bzf-row .bz-btn { height: auto; min-height: 44px; max-width: 100%; padding-block: 8px; white-space: normal; text-align: left; line-height: 1.25; }

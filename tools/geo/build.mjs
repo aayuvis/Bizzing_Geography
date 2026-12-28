@@ -83,7 +83,8 @@ function capAt(c, name) {
 }
 /* Capitals Natural Earth does not carry, from the capital's own government
    or Britannica, checked by hand. */
-const CAP_FIX = { 'Yaren': [-0.547, 166.921], 'Ngerulmud': [7.500, 134.624], 'Sri Jayawardenepura Kotte': [6.890, 79.918], 'Palikir': [6.917, 158.158] };
+const CAP_FIX = { 'Yaren': [-0.547, 166.921], 'Ngerulmud': [7.500, 134.624], 'Sri Jayawardenepura Kotte': [6.890, 79.918], 'Palikir': [6.917, 158.158],
+  'Ciudad de la Paz': [1.592, 10.822] };
 
 /* world-countries' capital list, with the choices a school atlas makes */
 const CAP_NAME = {
@@ -94,6 +95,10 @@ const CAP_NAME = {
   /* Israel: shown as the country designates it, with the note most atlases carry. */
   IL: ['Jerusalem'],
   PS: ['Ramallah'],
+  /* The capital moved from Malabo by presidential decree in January 2026 (africanews.com, 5 Jan 2026); the source list is older. */
+  GQ: ['Ciudad de la Paz'],
+  /* Eswatini: administrative, and legislative and royal. The source list carries only the second. */
+  SZ: ['Mbabane', 'Lobamba'],
   /* the spelling most atlases now use */
   MN: ['Ulaanbaatar'],
 };
@@ -104,6 +109,8 @@ const CAP_NOTE = {
   PS: 'Ramallah is where the Palestinian government sits; Palestine designates East Jerusalem as its capital.',
   NL: 'Amsterdam is the capital in the constitution; the government sits in The Hague.',
   MY: 'Kuala Lumpur is the capital; the government has moved much of its work to Putrajaya.',
+  GQ: 'Ciudad de la Paz, on the mainland, became the capital in January 2026; before that it was Malabo, on the island of Bioko.',
+  SZ: 'Eswatini has two: Mbabane, where the government works, and Lobamba, where parliament meets and the royal family lives.',
   CI: 'Yamoussoukro is the official capital; Abidjan is the biggest city and where most government work happens.',
 };
 
